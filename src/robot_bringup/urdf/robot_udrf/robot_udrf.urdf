@@ -1,0 +1,99 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="robot_udrf">
+  <material name="robot_gray">
+    <color rgba="0.55 0.55 0.55 1" />
+  </material>
+  <material name="matte_black">
+    <color rgba="0.04 0.04 0.04 1" />
+  </material>
+  <link name="base_link">
+    <visual>
+      <geometry>
+        <mesh filename="base_link.stl" />
+      </geometry>
+      <material name="robot_gray" />
+    </visual>
+  </link>
+  <link name="left_wheel_link">
+    <visual>
+      <geometry>
+        <mesh filename="left_wheel_link.stl" />
+      </geometry>
+      <material name="matte_black" />
+    </visual>
+  </link>
+  <joint name="left_wheel_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="left_wheel_link" />
+    <origin xyz="-1.8189894e-13 0.104306538 0.0340000029" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <link name="right_wheel_link">
+    <visual>
+      <geometry>
+        <mesh filename="right_wheel_link.stl" />
+      </geometry>
+      <material name="matte_black" />
+    </visual>
+  </link>
+  <joint name="right_wheel_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="right_wheel_link" />
+    <origin xyz="1.81671567e-13 -0.104306538 0.0340000029" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <link name="caster_swivel_link">
+    <visual>
+      <geometry>
+        <mesh filename="caster_swivel_link.stl" />
+      </geometry>
+      <material name="robot_gray" />
+    </visual>
+  </link>
+  <joint name="caster_swivel_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="caster_swivel_link" />
+    <origin xyz="0.186750015 -1.67634073e-08 0.0497500029" />
+    <axis xyz="0 0 1" />
+  </joint>
+  <link name="caster_link">
+    <visual>
+      <geometry>
+        <mesh filename="caster_link.stl" />
+      </geometry>
+      <material name="matte_black" />
+    </visual>
+  </link>
+  <joint name="caster_joint" type="continuous">
+    <parent link="caster_swivel_link" />
+    <child link="caster_link" />
+    <origin xyz="-0.0185 -0.000206509414 -0.0260213241" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <link name="laser_frame">
+    <visual>
+      <geometry>
+        <mesh filename="laser_frame.stl" />
+      </geometry>
+      <material name="matte_black" />
+    </visual>
+  </link>
+  <joint name="laser_frame_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="laser_frame" />
+    <origin xyz="0.186554755 -0.000159918813 0.198750003" />
+  </joint>
+  <link name="imu_link">
+    <visual>
+      <geometry>
+        <mesh filename="imu_link.stl" />
+      </geometry>
+      <material name="matte_black" />
+    </visual>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="imu_link" />
+    <origin xyz="0.0518408401 -0.000566406414 0.0592450029" />
+  </joint>
+</robot>

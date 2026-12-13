@@ -1,0 +1,122 @@
+
+$ cat /etc/os-release; uname -r; python3 --version
+PRETTY_NAME="Ubuntu 22.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="22.04"
+VERSION="22.04.5 LTS (Jammy Jellyfish)"
+VERSION_CODENAME=jammy
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=jammy
+6.18.58.1-microsoft-standard-WSL2
+Python 3.10.12
+
+$ lsusb; ls -l /dev/serial/by-id/
+unable to initialize libusb: -99
+ls: cannot access '/dev/serial/by-id/': No such file or directory
+
+$ git status --short; git -C src/hclidar_driver_ros2 status --short; git -C src/hclidar_driver_ros2 diff --stat
+fatal: not a git repository (or any of the parent directories): .git
+ M src/hclidar_driver_ros2_node.cpp
+ src/hclidar_driver_ros2_node.cpp | 24 ++++++++----------------
+ 1 file changed, 8 insertions(+), 16 deletions(-)
+
+$ ros2 node list --no-daemon; ros2 topic list --no-daemon
+getifaddrs: Operation not permitted
+getifaddrs: Operation not permitted
+getifaddrs: Operation not permitted
+2026-12-04 23:31:24.831 [TRANSPORT_UDP Error] Error creating socket: Operation not permitted -> Function init
+2026-12-04 23:31:24.831 [RTPS_PARTICIPANT Error] User transport failed to register. -> Function RTPSParticipantImpl
+getifaddrs: Operation not permitted
+getifaddrs: Operation not permitted
+getifaddrs: Operation not permitted
+2026-12-04 23:31:25.875 [TRANSPORT_UDP Error] Error creating socket: Operation not permitted -> Function init
+2026-12-04 23:31:25.875 [RTPS_PARTICIPANT Error] User transport failed to register. -> Function RTPSParticipantImpl
+/parameter_events
+/rosout
+
+$ ros2 pkg executables robot_bringup
+robot_bringup app.py
+robot_bringup bench_wheels
+robot_bringup measure_gyro
+robot_bringup robot_control.py
+robot_bringup scan_filter
+robot_bringup tf_markers
+robot_bringup tune_speed
+robot_bringup usb_bridge
+
+$ ros2 pkg prefix <package>
+hclidar_driver_ros2 /home/thienkhoi/DoAn_Robot/install/hclidar_driver_ros2
+lidar_viewer /home/thienkhoi/DoAn_Robot/install/lidar_viewer
+robot_bringup /home/thienkhoi/DoAn_Robot/install/robot_bringup
+robot_localization /opt/ros/humble
+imu_filter_madgwick /opt/ros/humble
+tf2_ros /opt/ros/humble
+rviz2 /opt/ros/humble
+robot_state_publisher /opt/ros/humble
+slam_toolbox /opt/ros/humble
+nav2_bringup /opt/ros/humble
+
+$ ls -d ~/.arduino15/packages/esp32/hardware/esp32/*; command -v arduino-cli
+/home/thienkhoi/.arduino15/packages/esp32/hardware/esp32/2.0.17
+arduino-cli not on PATH
+
+$ ~/.venvs/doan-qt/bin/python -c "import PyQt6, rclpy, serial"
+imports OK
+
+$ check_urdf src/robot_bringup/urdf/robot_udrf/robot_udrf.urdf
+robot name is: robot_udrf
+---------- Successfully Parsed XML ---------------
+root Link: base_link has 5 child(ren)
+    child(1):  caster_swivel_link
+        child(1):  caster_link
+    child(2):  imu_link
+    child(3):  laser_frame
+    child(4):  left_wheel_link
+    child(5):  right_wheel_link
+
+$ check_urdf src/robot_bringup/urdf/robot_preview.urdf
+robot name is: doan_robot_preview
+---------- Successfully Parsed XML ---------------
+root Link: base_link has 6 child(ren)
+    child(1):  body_link
+    child(2):  caster_wheel_link
+    child(3):  imu_link
+    child(4):  laser_frame
+    child(5):  left_wheel_link
+    child(6):  right_wheel_link
+
+$ cmp selected source and installed files (only differences printed)
+DIFFERENT src/robot_bringup/config/robot_preview_3d.rviz
+
+$ list existing commissioning CSV and Windows timing state
+-rw-r--r-- 1 thienkhoi thienkhoi   964 Dec  3 18:33 /home/thienkhoi/robot_calibration.yaml
+-rw-r--r-- 1 thienkhoi thienkhoi    57 Dec  3 17:29 /home/thienkhoi/wheel_bench.csv
+-rw-r--r-- 1 thienkhoi thienkhoi    57 Dec  3 17:29 /home/thienkhoi/wheel_bench_20261203_172936.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   128 Dec  3 17:29 /home/thienkhoi/wheel_bench_20261203_172936_summary.csv
+-rw-r--r-- 1 thienkhoi thienkhoi 84502 Dec  3 18:15 /home/thienkhoi/wheel_bench_255.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   688 Dec  3 18:15 /home/thienkhoi/wheel_bench_255_summary.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   128 Dec  3 17:29 /home/thienkhoi/wheel_bench_summary.csv
+-rw-r--r-- 1 thienkhoi thienkhoi 42767 Dec  3 18:19 /home/thienkhoi/wheel_speed_tune_020.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   929 Dec  3 18:19 /home/thienkhoi/wheel_speed_tune_020_summary.csv
+-rw-r--r-- 1 thienkhoi thienkhoi 42883 Dec  3 18:30 /home/thienkhoi/wheel_speed_tune_050.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   945 Dec  3 18:30 /home/thienkhoi/wheel_speed_tune_050_summary.csv
+-rw-r--r-- 1 thienkhoi thienkhoi 42825 Dec  3 18:32 /home/thienkhoi/wheel_speed_tune_060.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   940 Dec  3 18:32 /home/thienkhoi/wheel_speed_tune_060_summary.csv
+-rw-r--r-- 1 thienkhoi thienkhoi 43460 Dec  3 18:33 /home/thienkhoi/wheel_speed_tune_070.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   936 Dec  3 18:33 /home/thienkhoi/wheel_speed_tune_070_summary.csv
+-rw-r--r-- 1 thienkhoi thienkhoi 43111 Dec  3 18:31 /home/thienkhoi/wheel_speed_tune_080.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   914 Dec  3 18:31 /home/thienkhoi/wheel_speed_tune_080_summary.csv
+-rw-r--r-- 1 thienkhoi thienkhoi 10879 Dec  3 18:17 /home/thienkhoi/wheel_speed_tune_1.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   350 Dec  3 18:17 /home/thienkhoi/wheel_speed_tune_1_summary.csv
+-rw-r--r-- 1 thienkhoi thienkhoi 42653 Dec  3 18:18 /home/thienkhoi/wheel_speed_tune_4dir.csv
+-rw-r--r-- 1 thienkhoi thienkhoi   921 Dec  3 18:18 /home/thienkhoi/wheel_speed_tune_4dir_summary.csv
+Failed to connect to bus: Operation not permitted (consider using --machine=<user>@.host --user to connect to bus of other user)
+<3>WSL (100 - ) ERROR: UtilBindVsockAnyPort:317: socket failed 1
+
+$ sha256sum --quiet -c <manifest before audit>
+PASS: source, firmware, GUI, tools, app.py and README.md unchanged

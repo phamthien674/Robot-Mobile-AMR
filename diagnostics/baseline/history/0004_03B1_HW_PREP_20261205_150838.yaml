@@ -1,0 +1,125 @@
+schema_version: 1
+revision: 4
+task: 03B.1-HW-PREP
+evidence_time: '2026-12-05T15:08:38+07:00'
+preflight_report: diagnostics/reports/preflight/SYSTEM_CONSISTENCY_CHECK_03B1_HW_PREP_20261205_150838.md
+source_inventory_sha256: diagnostics/results/stage_03B1_verify/run.YFwjYR/workspace.sha256
+firmware:
+  source:
+    version: doan-drive-2.0.2
+    protocol: 2
+    sketch: firmware/robot_drive/robot_drive.ino
+    safety_core: firmware/robot_drive/drive_safety.h
+  last_verified_build:
+    version: doan-drive-2.0.2
+    protocol: 2
+    build_identifier_elf_sha256: '4d26e4d35d26530c1166edc1537515183dfc595c2c669370527397039c0226b6'
+    artifact: diagnostics/results/stage_03B1_verify/run.YFwjYR/firmware/robot_drive.ino.bin
+    sha256: d216d141632074cae0d016ecee7f71808dcb21e98e86bc09db17b3082026d189
+    manifest: diagnostics/results/stage_03B1_verify/run.YFwjYR/firmware/SHA256SUMS
+    board_options: diagnostics/results/stage_03B1_verify/run.YFwjYR/firmware/build.options.json
+    bytes: 287952
+  last_comparative_rebuild_2_0_1:
+    artifact: diagnostics/results/preflight/step0_20261205_144613/firmware/robot_drive.ino.bin
+    sha256: 24b38545f3f8c262dbd9948f7e6c2053511a0627c92994e6cc287bdb9e74c54d
+    result: PASS_OFFLINE
+    image_comparison: diagnostics/results/preflight/step0_20261205_144613/fw_binary_delta.log
+  runtime:
+    current: UNKNOWN
+    last_verified:
+      task: 03A
+      version: doan-drive-2.0
+      protocol: 2
+      slot: app0
+      offset: '0x10000'
+      flashed_artifact_sha256: 4aee5db6bb4e0e5af4a5e862b0f85e84dadb674b2d1f6b61be5a319b5dcc8e9d
+      evidence: diagnostics/results/stage_03/telemetry_03a.ZUAocX/probe.jsonl
+      readback_evidence: diagnostics/results/stage_03/upload_03a.zUu9NE/verify_app0.log
+  board:
+    fqbn: esp32:esp32:esp32s3
+    build_flash_mode: DIO
+    build_flash_mhz: 80
+    build_flash_mb: 4
+    partition_scheme: default
+    cdc_on_boot: false
+    arduino_core: '2.0.17'
+    wire: '2.0.0'
+    esp_idf: '4.4.7'
+    freertos: '10.4.3'
+hardware:
+  live_verification: BLOCKED
+  esp32_model_last_verified: ESP32-S3 rev v0.2
+  physical_flash_mb_last_verified: 16
+  host_observed: Ubuntu 22.04.5 WSL2 / ROS 2 Humble / Python 3.10.12
+  drive_configured: two GA25-370 encoder 280 RPM / MKE-M18 / two drive wheels and caster
+  lidar_configured: Camsense X2 / X2M / 115200 / laser_scan_frame
+  uart_configured: {baud: 115200, framing: 8N1}
+  esp32_usb_by_id_last_verified: /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7072537-if00
+  lidar_usb_by_id_last_reported: /dev/serial/by-id/usb-1a86_USB_Single_Serial_5B90000071-if00
+  gpio_mapping_source:
+    left_encoder: {A: 4, B: 5, interrupt: 'A CHANGE'}
+    right_encoder: {A: 6, B: 7, interrupt: 'A CHANGE'}
+    i2c0: {SDA: 8, SCL: 9, hz: 100000}
+  i2c_devices_from_code:
+    motor_driver: {address: '0x40', ack_and_output: BLOCKED}
+    positioning_mpu: {address: '0x68', physical_identity: UNKNOWN, ad0: UNKNOWN}
+    vibration_mpu: {address: UNKNOWN, bus: UNKNOWN, ad0_reported: GND, live_config: UNKNOWN}
+  physical_wiring_power_pullups_ground: UNKNOWN
+  independent_power_cutoff: BLOCKED
+robot_calibration:
+  source: src/robot_bringup/config/robot.yaml
+  left: {diameter_m: 0.065, counts_per_rev: 450.6, sign: -1}
+  right: {diameter_m: 0.065, counts_per_rev: 494.8, sign: 1}
+  track_m: 0.208613076
+  pi: {kp: 0.08, ki: 0.5}
+  mass_kg: null
+  gyro_bias: null
+  gyro_variance: null
+  future_methods: [Encoder Calibration, Motor System Identification, PWM Dead Zone Identification, Least Squares, Motor Feedforward, PI Calibration, UMBmark Kinematic Calibration]
+safety:
+  watchdog_ms: 200
+  firmware_command_age_ms: 150
+  stop_reserve_ms: 45
+  motor_i2c_timeout_configured_ms: 20
+  admit_motor_write_if_remaining_more_than_ms: 65
+  hard_stop_time_bound: UNVERIFIED
+  invariants: [boot DISARMED, deliberate ARM, ESTOP latch, clear to DISARMED, no stale command or lease, no nonzero write after deadline, stop both, keep independent cutoff]
+  driver_ack_is_not_physical_stop: true
+  status: HARDWARE_SAFETY_BLOCKED
+robot_modules:
+  source: [robot_drive, USB Bridge, v2 parser, Qt dashboard, Differential Drive, encoder, PI, ramp, wheel odometry, Joint States, safety, Madgwick, EKF, TF, Camsense driver]
+  default_install_legacy_motion_quarantined: [usb_bridge, robot_control.py, bench_wheels, tune_speed]
+  audited_overlay_prefix_record: diagnostics/results/stage_03B1_verify/run.YFwjYR/ros_prefix.log
+  ros_runtime: UNKNOWN
+  main_imu_in_ekf: false
+iot_modules:
+  project_source: UNKNOWN
+  firmware_runtime: UNKNOWN
+  module_role: raw motor-vibration acquisition and anomaly detection
+  sampling_processing_network_and_freertos_allocation: UNKNOWN
+  shared_resource_compatibility: BLOCKED
+regression:
+  task: 03B.1-VERIFY
+  status: PASS_OFFLINE
+  counts: {python: 28, firmware_groups: 2, original_deadline_case: 1, fault_injection: 22, probe: 9, bridge_compatibility: 3, evidence_tests: 2, timing_matrix: 27}
+  firmware_build: PASS_OFFLINE
+  ros2_build: PASS_OFFLINE
+  gui_offscreen: PASS_OFFLINE
+  evidence_dir: diagnostics/results/stage_03B1_verify/run.YFwjYR
+  build_evidence_dir: diagnostics/results/stage_03B1_verify/run.YFwjYR
+  modeled_stop_deadline_violations: 13
+checkpoint:
+  id: B
+  movement: NO-GO
+  flash: NOT_AUTHORIZED
+  hardware_verify: BLOCKED
+  blockers: [firmware runtime unknown, I2C and STOP timing bounds unverified, independent power cutoff unverified, IoT source and MPU identity unknown]
+  evidence: diagnostics/reports/stage_03/CHECKPOINT_B_RESULTS.md
+hardware_preparation:
+  status: BLOCKED_HARDWARE
+  firmware_deployment: NOT_READY
+  readback_identifier: PASS_OFFLINE
+  probe_recheck: PASS_OFFLINE
+  pipeline_synthetic_120s: PASS_OFFLINE
+  evidence_dir: diagnostics/results/stage_03B1_hw_prep/run.d3Iu1i
+  runbook: diagnostics/reports/stage_03B1_hw_prep/HARDWARE_READINESS.md

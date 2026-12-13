@@ -1,0 +1,91 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: nav2_rviz_plugins/Navigation 2
+    Name: Navigation 2
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Bản đồ SLAM
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid
+      Plane Cell Count: 20
+    - Class: rviz_default_plugins/LaserScan
+      Enabled: true
+      Name: LiDAR
+      Color Transformer: FlatColor
+      Color: 0; 255; 127
+      Style: Points
+      Size (Pixels): 4
+      Topic:
+        Value: /scan
+        Depth: 5
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Odometry
+      Enabled: true
+      Name: Odometry EKF
+      Keep: 60
+      Topic:
+        Value: /odometry/filtered
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Global costmap
+      Color Scheme: costmap
+      Alpha: 0.50
+      Topic:
+        Value: /global_costmap/costmap
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Local costmap
+      Color Scheme: costmap
+      Alpha: 0.55
+      Topic:
+        Value: /local_costmap/costmap
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Polygon
+      Enabled: true
+      Name: Footprint
+      Topic:
+        Value: /local_costmap/published_footprint
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: Global path
+      Offset: {X: 0, Y: 0, Z: 0.04}
+      Topic:
+        Value: /plan
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: DWB local path
+      Offset: {X: 0, Y: 0, Z: 0.06}
+      Topic:
+        Value: /local_plan
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Name: TF
+  Enabled: true
+  Global Options:
+    Background Color: 32; 32; 32
+    Fixed Frame: map
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /initialpose
+    - Class: nav2_rviz_plugins/GoalTool
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: TopDownOrtho
+      Scale: 70

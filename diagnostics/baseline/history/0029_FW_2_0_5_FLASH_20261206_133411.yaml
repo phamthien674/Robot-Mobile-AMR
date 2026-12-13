@@ -1,0 +1,401 @@
+schema_version: 1
+revision: 29
+task: FW-2.0.5-FLASH
+evidence_time: '2026-12-06T13:34:11+07:00'
+preflight_report: diagnostics/reports/preflight/SYSTEM_CONSISTENCY_CHECK_FW_2_0_5_20261206_124441.md
+source_inventory_sha256: diagnostics/results/pi_design.20261206_094938/workspace.sha256
+firmware:
+  source:
+    version: doan-drive-2.0.5
+    protocol: 2
+    sketch: firmware/robot_drive/robot_drive.ino
+    safety_core: firmware/robot_drive/drive_safety.h
+  candidate_build:
+    version: doan-drive-2.0.5
+    protocol: 2
+    status: PASS_OFFLINE_FLASHED_VERIFIED_DISARMED
+    build_identifier_elf_sha256: 'aa7e1f8d0f26fd540eb86d98d982775bbec9b9cf110afa8b92c23d395986f1dc'
+    artifact: diagnostics/results/fw_2_0_5.20261206_124441/firmware/robot_drive.ino.bin
+    sha256: 62f207283e4fa99f1880a2ef83bfb25eb00f06de69763477ddc4d77054822698
+    manifest: diagnostics/results/fw_2_0_5.20261206_124441/firmware/SHA256SUMS
+    report: diagnostics/reports/fw_2_0_5/FIRMWARE_2_0_5.md
+  last_verified_build:
+    version: doan-drive-2.0.4
+    protocol: 2
+    build_identifier_elf_sha256: '305ed421b1670243472b4ee047d289f69095ab29e196475c98df38cb5ed2b159'
+    artifact: diagnostics/results/stage_03B1_hw_test/mpu6500_fix.seFVA2/firmware/robot_drive.ino.bin
+    sha256: 9b06fc0718afca8d9cca9d5ad336ef861f0962ae9063c4ec6c3d2f7086b5af9d
+    manifest: diagnostics/results/stage_03B1_hw_test/mpu6500_fix.seFVA2/firmware/SHA256SUMS
+    board_options: diagnostics/results/stage_03B1_hw_test/mpu6500_fix.seFVA2/firmware/build.options.json
+    bytes: 288000
+  last_comparative_rebuild_2_0_1:
+    artifact: diagnostics/results/preflight/step0_20261205_144613/firmware/robot_drive.ino.bin
+    sha256: 24b38545f3f8c262dbd9948f7e6c2053511a0627c92994e6cc287bdb9e74c54d
+    result: PASS_OFFLINE
+    image_comparison: diagnostics/results/preflight/step0_20261205_144613/fw_binary_delta.log
+  runtime:
+    current: doan-drive-2.0.5 (ghi+verify 12:56, probe PASS sau khi rút/cắm USB)
+    current_evidence: diagnostics/results/fw_2_0_5.20261206_124441/hardware/operator_probe_after_power_cycle.json
+    current_note: 12:56 ghi Robot 2.0.5 (backup app0 2.0.4 tại diagnostics/backups/firmware_switch/20261206_125632_to_robot); sau reset RTS board im lặng, hết sau khi rút/cắm USB. Trước đó 21:47 ghi Robot 2.0.4, 21:51 về IoT, 21:59 chuyển Robot CANCELLED; app0 SHA256 19baae5d… (IoT) đã verify lúc đọc.
+    latest_operator_hardware_verification:
+      version: doan-drive-2.0.4
+      protocol: 2
+      app0_write_verify: PASS_HARDWARE
+      disarmed_samples: 165
+      samples_with_imu: 165
+      readback_evidence: diagnostics/results/stage_03B1_hw_test/flash_2_0_4.FdGXv9/verify_robot.log
+      probe_summary: diagnostics/results/stage_03B1_hw_test/flash_2_0_4.FdGXv9/operator_probe_summary.json
+    latest_operator_diagnostic:
+      version: robot-io-check-mpu-v1
+      mpu_robot_address: '0x69'
+      mpu_robot_whoami: '0x70'
+      app0_backup: diagnostics/backups/stage_03B1_hw_test/firmware/pre_mpu_fixture.2azJ84
+      evidence: diagnostics/results/stage_03B1_hw_test/mpu6500_fix.seFVA2/operator_sample.txt
+    latest_operator_report:
+      date: '2026-12-05'
+      version: doan-drive-2.0.3
+      protocol: 2
+      flash_write_and_verify: PASS_HARDWARE
+      flash_evidence: diagnostics/results/stage_03B1_hw_test/flash_2_0_3.cESD6C/status.log
+      handshake: USER_REPORTED_PASS
+      disarmed_samples: 177
+      samples_with_imu: 0
+      report: diagnostics/reports/stage_03B1_hw_test/MONITOR_LAUNCHER.md
+    last_verified:
+      task: 03A
+      version: doan-drive-2.0
+      protocol: 2
+      slot: app0
+      offset: '0x10000'
+      flashed_artifact_sha256: 4aee5db6bb4e0e5af4a5e862b0f85e84dadb674b2d1f6b61be5a319b5dcc8e9d
+      evidence: diagnostics/results/stage_03/telemetry_03a.ZUAocX/probe.jsonl
+      readback_evidence: diagnostics/results/stage_03/upload_03a.zUu9NE/verify_app0.log
+  board:
+    fqbn: esp32:esp32:esp32s3
+    build_flash_mode: DIO
+    build_flash_mhz: 80
+    build_flash_mb: 4
+    partition_scheme: default
+    cdc_on_boot: false
+    arduino_core: '2.0.17'
+    wire: '2.0.0'
+    esp_idf: '4.4.7'
+    freertos: '10.4.3'
+hardware:
+  live_verification: BLOCKED
+  esp32_model_last_verified: ESP32-S3 rev v0.2
+  physical_flash_mb_last_verified: 16
+  host_observed: Ubuntu 22.04.5 WSL2 / ROS 2 Humble / Python 3.10.12
+  drive_configured: two GA25-370 encoder 280 RPM / MKE-M18 / two drive wheels and caster
+  lidar_configured: Camsense X2 / X2M / 115200 / laser_scan_frame
+  uart_configured: {baud: 115200, framing: 8N1}
+  esp32_usb_by_id_last_verified: /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7072537-if00
+  lidar_usb_by_id_last_reported: /dev/serial/by-id/usb-1a86_USB_Single_Serial_5B90000071-if00
+  gpio_mapping_source:
+    left_encoder: {A: 4, B: 5, interrupt: 'A CHANGE'}
+    right_encoder: {A: 6, B: 7, interrupt: 'A CHANGE'}
+    i2c0: {SDA: 8, SCL: 9, hz: 100000}
+  i2c_devices_from_code:
+    motor_driver: {address: '0x40', ack_and_output: BLOCKED}
+    positioning_mpu: {source_address: '0x69', supported_identity: ['0x68', '0x70'], observed_identity: '0x70', ad0_target: HIGH, physical_orientation: UNKNOWN}
+    vibration_mpu: {source_address: '0x68', source_SDA: 8, source_SCL: 9, ad0_reported: GND, live_config: UNKNOWN}
+  physical_wiring_power_pullups_ground: UNKNOWN
+  independent_power_cutoff: BLOCKED
+  usb_access_20261205_phase_a:
+    esp32_by_id: /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7072537-if00
+    lidar_by_id: /dev/serial/by-id/usb-1a86_USB_Single_Serial_5B90000071-if00
+    visible: true
+    serial_opened: false
+    fuser: NO_PROCESS
+    note: Quan sát read-only; không reset, không đọc flash, không gửi lệnh.
+robot_calibration:
+  source: src/robot_bringup/config/robot.yaml
+  left: {diameter_m: 0.065, counts_per_rev: 451.75, sign: -1}
+  right: {diameter_m: 0.065, counts_per_rev: 450.95, sign: 1}
+  counts_status: MEASURED_HAND_TURN_2026-12-06
+  counts_evidence: [diagnostics/results/wheel_calib.20261206_085521, diagnostics/results/wheel_calib.20261206_092343, diagnostics/results/wheel_calib.20261206_093428]
+  counts_previous: {left: 450.6, right: 494.8}
+  counts_note: "Trái 4x10 vòng SD 1 đếm; phải 16x10 vòng SD 29 đếm (encoder phải nhiễu khi quay, P2 mở). Dấu khớp -1/+1. Đường kính 65 mm chưa đo rollout."
+  firmware_limits_cpr: {left: 451.75, right: 450.95, status: FLASHED_2_0_5, note: "2.0.5 build 62f207283e4f… đã nạp, probe DISARMED PASS; giới hạn tốc độ chưa kiểm trên phần cứng (chuyển động NO-GO)."}
+  track_m: 0.208
+  track_status: USER_MEASURED_2026-12-06 (CAD 0.208613076; UMBmark chưa làm)
+  diameter_status: USER_CONFIRMED_65MM_2026-12-06
+  legacy_calibration_track_m: 0.0
+  legacy_calibration_note: Bản 03/12 để 0 khi chưa đo; không dùng cho 2.0.x.
+  pi: {kp: 0.08, ki: 0.5}
+  pi_status: "Giữ nguyên. Phân tích offline từ dữ liệu legacy 03/12 (không tải): K≈19,4 count/s/đv, τ≈0,24–0,28 s, vùng chết ≈4,4 đv; 0,08/0,5 có Ms 1,12, GM ~15. Chưa xác minh trên sàn. Báo cáo diagnostics/reports/pi_design/PI_DESIGN_REPORT.md"
+  mass_kg: null
+  gyro_bias: null
+  gyro_variance: null
+  future_methods: [Encoder Calibration, Motor System Identification, PWM Dead Zone Identification, Least Squares, Motor Feedforward, PI Calibration, UMBmark Kinematic Calibration]
+safety:
+  watchdog_ms: 200
+  firmware_command_age_ms: 150
+  stop_reserve_ms: 45
+  motor_i2c_timeout_configured_ms: 20
+  admit_motor_write_if_remaining_more_than_ms: 65
+  hard_stop_time_bound: UNVERIFIED
+  invariants: [boot DISARMED, deliberate ARM, ESTOP latch, clear to DISARMED, no stale command or lease, no nonzero write after deadline, stop both, keep independent cutoff]
+  driver_ack_is_not_physical_stop: true
+  status: HARDWARE_SAFETY_BLOCKED
+robot_modules:
+  source: [robot_drive, USB Bridge, v2 parser, Qt dashboard, Differential Drive, encoder, PI, ramp, wheel odometry, Joint States, safety, Madgwick, EKF, TF, Camsense driver]
+  default_install_legacy_motion_quarantined: [usb_bridge, robot_control.py, bench_wheels, tune_speed]
+  audited_overlay_prefix_record: diagnostics/results/stage_03B1_verify/run.YFwjYR/ros_prefix.log
+  motion_approved_firmware: []
+  ros_runtime: UNKNOWN
+  main_imu_in_ekf: false
+iot_modules:
+  project_source: /mnt/c/Users/Admin/Downloads/iot
+  project_source_windows: 'C:\Users\Admin\Downloads\iot'
+  firmware_sketch: ESP32_Robot_Left_IoT/ESP32_Robot_Left_IoT.ino
+  host_source: Robot_IoT_Left
+  firmware_runtime: UNKNOWN
+  exact_app0_identity: UNKNOWN_IMAGE
+  app0_source_attribution: PROBABLE_SOURCE_MATCH
+  app0_descriptor_esp_idf: '5.5.5'
+  arduino_core: UNKNOWN
+  original_binary: NOT_FOUND_IN_PROVIDED_TREE
+  module_role: left motor vibration monitoring and separate Wi-Fi vehicle controller
+  vibration_source_config: {model: MPU6500, address: '0x68', SDA: 8, SCL: 9, bus_hz: 100000, axis: z, nominal_sample_hz: 200, accel_range_g: 4, accel_dlpf_hz: 41}
+  network: Wi-Fi SoftAP and HTTP
+  host_processing: FFT features and Random Forest demonstration on synthetic data
+  shared_resource_compatibility: NOT_VALIDATED
+  evidence: diagnostics/results/stage_03B1_hw_test/iot_source.Swe2Z2/iot_source_evidence.json
+regression:
+  task: 03B.1-HW-TEST-MAIN-IMU
+  status: PASS_OFFLINE
+  counts: {python: 28, firmware_groups: 2, fault_injection: 22, probe: 9, bridge_compatibility: 3, evidence_tests: 2, timing_matrix: 27, imu_firmware: 7, imu_bridge_launch: 3}
+  firmware_build: PASS_OFFLINE
+  ros2_build: PASS_OFFLINE
+  gui_offscreen: PASS_OFFLINE
+  evidence_dir: diagnostics/results/stage_03B1_hw_test/main_imu_2_0_3
+  build_evidence_dir: diagnostics/results/stage_03B1_hw_test/main_imu_2_0_3
+  modeled_stop_deadline_violations: 13
+checkpoint:
+  id: B
+  movement: NO-GO
+  flash: NOT_AUTHORIZED
+  flash_plan_draft: diagnostics/reports/stage_03B1_hw_test/FLASH_PLAN_2_0_3_DRAFT.md
+  flash_plan_status: DRAFT_NOT_AUTHORIZED
+  hardware_verify: BLOCKED
+  blockers: [firmware runtime unknown, I2C and STOP timing bounds unverified, independent power cutoff unverified, physical MPU identity unverified]
+  evidence: diagnostics/reports/stage_03/CHECKPOINT_B_RESULTS.md
+hardware_preparation:
+  status: BLOCKED_HARDWARE
+  firmware_deployment: NOT_READY
+  readback_identifier: PASS_OFFLINE
+  probe_recheck: PASS_OFFLINE
+  pipeline_synthetic_120s: PASS_OFFLINE
+  evidence_dir: diagnostics/results/stage_03B1_hw_prep/run.d3Iu1i
+  runbook: diagnostics/reports/stage_03B1_hw_prep/HARDWARE_READINESS.md
+hardware_test:
+  passive_inventory: BLOCKED
+  checkpoint_a2: READ_AUTHORIZED
+  flash_approval: NOT_AUTHORIZED
+  firmware_deployment: NOT_READY
+  new_on_device_samples: 0
+  nvs_backup: VERIFIED_READ_ONLY
+  workloads_h01_h08: BLOCKED
+  evidence_dir: diagnostics/results/stage_03B1_hw_test/run.lbPxag
+a2_inventory:
+  ubuntu_terminal: USER_REPORTED_USB_PRESENT
+  codex_usb: BLOCKED
+  checkpoint_a2: READ_AUTHORIZED
+  firmware_readback: VERIFIED_APP0_DUMP
+  evidence_dir: diagnostics/results/stage_03B1_hw_test/a2.ZkeBHJ
+a2_readback:
+  checkpoint_a2: READ_AUTHORIZED
+  codex_usb: BLOCKED
+  ubuntu_hardware_readback: PASS_HARDWARE
+  app0_boot_selection: VERIFIED_METADATA
+  active_application_runtime: UNKNOWN
+  image_classification: UNKNOWN_IMAGE
+  app_descriptor_version: 6671d0b
+  app_descriptor_esp_idf: '5.5.5'
+  build_identifier_elf_sha256: 0373072b4b20a668b0480c74b13b43f2ca9691b3d098446ecb857267a58b754e
+  physical_flash_mb: 16
+  app_backup: VERIFIED_AGAINST_FLASH
+  slot: app0
+  offset: '0x10000'
+  slot_bytes: 1310720
+  slot_sha256: 19baae5d34f486b41924af5dc642cdeb0041ec2620d52b0d0571acb560f02b87
+  backup_dir: diagnostics/backups/stage_03B1_hw_test/firmware/a2.Ylg7fL
+  readback_audit: diagnostics/results/stage_03B1_hw_test/a2_read.4bpNaF/readback_audit.json
+  flash_write: NOT_AUTHORIZED
+nvs_backup:
+  status: VERIFIED_READ_ONLY
+  session: nvs.20261205_164546
+  checkpoint: READ_ONLY_AUTHORIZED
+  offset: '0x9000'
+  size_bytes: 20480
+  sha256: 9b863da233130b8004033d771d280379a0fe3815c80033d5e6149956f316486b
+  double_read_identical: true
+  verify_flash: OK
+  app0_recheck_sha256: 19baae5d34f486b41924af5dc642cdeb0041ec2620d52b0d0571acb560f02b87
+  app0_unchanged: true
+  file_mode: '0600'
+  backup_dir: diagnostics/backups/stage_03B1_hw_test/firmware/nvs.20261205_164546
+  evidence: diagnostics/results/stage_03B1_hw_test/nvs.20261205_164546/run.log
+  board_identity: {chip: ESP32-S3 rev v0.2, mac: '90:70:69:f6:d6:50', flash_mb: 16}
+  port_at_read: /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7072537-if00 -> ttyACM1
+  nvs_content_inspected: false
+  limitations: >-
+    Ảnh điểm-thời-điểm; app IoT đang chạy có thể ghi NVS khi boot lại. Phải
+    re-verify SHA256 trước khi flash Robot. Không chứng minh nội dung thuộc
+    IoT, không chứng minh rollback đã thử, không mở Checkpoint FLASH.
+recovery_review:
+  app0_rollback_plan: PREPARED_OFFLINE
+  full_system_recovery: UNVERIFIED
+  additional_readback_approval: GRANTED_AND_COMPLETED
+  additional_readback_decision: >-
+    2026-12-05T16:25+07:00: hoãn đọc NVS, chỉ làm Pha A offline.
+    2026-12-05T16:45+07:00: người dùng phê duyệt chỉ đọc NVS 0x9000+0x5000 và
+    xác nhận đủ điều kiện (ngắt công suất vật lý, đúng cổng ESP32, không chạm
+    LiDAR, hiểu có thể reset). Đã đọc 2 lần + verify_flash, lưu 0600, không in
+    nội dung; app0 recheck không đổi.
+  nvs_boot_erase_risk: CONFIRMED_IN_ROBOT_CORE_SOURCE
+  additional_readback_proposed: [nvs]
+  firmware_deployment: NOT_READY
+  firmware_registry: diagnostics/firmware_registry/FIRMWARE_REGISTRY.md
+  iot_source_review: diagnostics/reports/stage_03B1_hw_test/ROBOT_IOT_SOURCE_ANALYSIS.md
+  evidence_dir: diagnostics/results/stage_03B1_hw_test/recovery_review.Vdbegm
+legacy_bench_evidence:
+  scope: LEGACY_PROTOCOL_ONLY
+  applicability: NOT_EVIDENCE_FOR_2_0_X
+  observed_date: '2026-12-03'
+  recorded: '2026-12-05T16:25:23+07:00'
+  source_host: /home/thienkhoi (Ubuntu 22.04 WSL2)
+  backup_dir: diagnostics/backups/legacy_bench_20261203
+  manifest: diagnostics/backups/legacy_bench_20261203/SHA256SUMS
+  file_count: 20
+  total_bytes: 367714
+  contents: >-
+    wheel_bench_255 (4 hướng, PWM 255, 10 s, ~10 m), wheel_speed_tune_020..080
+    và 4dir/1 (PI kp 0.08, ki 0.5, 0.15-0.7 m/s), robot_calibration.yaml
+    legacy (track: 0.0 chưa đo).
+  conclusion: >-
+    Chứng minh drivetrain, encoder và MKE-M18 từng hoạt động thật trên phần
+    cứng ở giao thức cũ (trước stage_01). Không dùng cho 2.0.x, STOP timing,
+    an toàn hay calibration chính thức.
+  registry_note: Không thêm vào bảng firmware; chỉ là dữ liệu bench legacy.
+monitor_launcher:
+  command: python3 app.py
+  rebuild: python3 app.py --build-monitor
+  overlay: ~/.cache/doan_robot/monitor/install
+  checks: PASS_OFFLINE
+  live_verification: BLOCKED
+  profile: MONITOR_ONLY
+  evidence_dir: diagnostics/results/monitor_launcher.YTQwh5
+rviz_sensor_check:
+  odometry_heading_display: REMOVED_FROM_MODEL_2D_AND_3D
+  overlay_refresh: PENDING_ACTIVE_MONITOR_SESSION
+  madgwick_live: BLOCKED_NO_IMU_INPUT
+  ekf_sensor_policy: ENCODER_ONLY
+  lidar_kalman_smoke: PASS_OFFLINE
+  lidar_kalman_default_launch: false
+  lidar_ros_scan_verification: BLOCKED_DDS
+  evidence_dir: diagnostics/results/rviz_sensor_check.l29p3K
+mpu_diagnostic_fixture:
+  source: firmware/robot_io_check/robot_io_check.ino
+  version: robot-io-check-mpu-v1
+  app_binary: diagnostics/results/stage_03B1_hw_test/mpu_fixture.2uw3RM/firmware/robot_io_check.ino.bin
+  sha256: 47a2594b9f96d6870e2c44a0bb9a2fa2d802051ace9521cb1e49dcdb92ff6316
+  bytes: 276992
+  verification: PASS_OFFLINE
+  flash_approval: NOT_AUTHORIZED
+mpu6500_fix:
+  report: diagnostics/reports/stage_03B1_hw_test/MPU6500_ROBOT_FIX.md
+  tests: PASS_OFFLINE
+  mock_imu_cases: 11
+  ros_build: PASS_OFFLINE
+  deployment_approval: NOT_AUTHORIZED
+  evidence_dir: diagnostics/results/stage_03B1_hw_test/mpu6500_fix.seFVA2
+mpu6500_live_validation:
+  flash_write_and_verify: PASS_HARDWARE
+  nvs_verified_after_write_before_boot: true
+  imu_samples: 165
+  imu_null: 0
+  imu_orientation_and_bias: UNVERIFIED
+  imu_approved_for_ekf: false
+  evidence_dir: diagnostics/results/stage_03B1_hw_test/flash_2_0_4.FdGXv9
+rviz_orbit:
+  config_checks: PASS_OFFLINE
+  mode_3d: Orbit
+  target_frame: base_link
+  mode_2d: TopDownOrtho
+  driving_tools_added: false
+  monitoring_overlay_refresh: BLOCKED_ACTIVE_SESSION_AT_CHECK
+  interactive_verification: PENDING
+  evidence_dir: diagnostics/results/rviz_orbit.uxOHC1
+imu_startup_recovery:
+  tests: PASS_OFFLINE
+  live_usb: BLOCKED
+  monitor_fixed_frame: base_link
+  evidence_dir: diagnostics/results/imu_startup_recovery.h43lbN
+firmware_switch:
+  tool: tools/switch_firmware.py
+  reason: Một ESP32-S3 dùng luân phiên cho Robot và IoT; firmware bị nạp đổi thường xuyên.
+  robot_image_sha256: 9b06fc0718afca8d9cca9d5ad336ef861f0962ae9063c4ec6c3d2f7086b5af9d
+  layout_reference: diagnostics/backups/stage_03B1_hw_test/firmware/pre_mpu_fixture.2azJ84
+  backups_dir: diagnostics/backups/firmware_switch
+  tests: PASS_OFFLINE
+  test_count: 15
+  hardware_use: PASS_HARDWARE_WRITE_VERIFY_BOTH_DIRECTIONS
+  hardware_runs: [diagnostics/backups/firmware_switch/20261205_214741_to_robot, diagnostics/backups/firmware_switch/20261205_215123_to_iot, diagnostics/backups/firmware_switch/20261205_215904_to_robot]
+  flash_approval: PER_RUN_OPERATOR_CONFIRMATION
+  evidence_dir: diagnostics/results/firmware_switch.20261205_214800
+iot_firmware_detect:
+  bridge_reason: IOT_FIRMWARE_DETECTED
+  markers: ['VIB DROP', '| RPM L:', 'MKE-M18 detected', 'VIB MPU']
+  dashboard_notice: true
+  preview_launch_notice: true
+  motion_paths_changed: false
+  regression: PASS_OFFLINE
+  monitor_overlay: REBUILT
+  live_verification: PENDING_OPERATOR
+  evidence_dir: diagnostics/results/iot_detect.20261205_221310
+robot_iot_merge:
+  task: ROBOT-IOT-MERGE
+  version: doan-drive-2.1.0-iot
+  sketch: firmware/robot_iot/robot_iot.ino
+  iot_module: firmware/robot_iot/iot_vibration.h
+  iot_source_sha256_prefix: 8aca72a5
+  user_decision: bo lai Wi-Fi; Robot USB la chu dong co duy nhat
+  artifact: diagnostics/results/robot_iot.20261205_222614/firmware_build/robot_iot.ino.bin
+  manifest: diagnostics/results/robot_iot.20261205_222614/firmware_build/SHA256SUMS
+  bytes: 754960
+  robot_only_rebuild_delta: chi 64 byte descriptor/hash so voi 2.0.4
+  offline: PASS_OFFLINE (12/12 runner, ma tran STOP khong doi, robot_iot mock, switch 18/18, GUI, launcher)
+  hardware: PASS_HARDWARE_WRITE_VERIFY_AND_DISARMED_PROBE
+  hardware_probe:
+    samples: 248
+    imu_null: 0
+    observed_hz: 24.75
+    max_tick_gap_ms: 80.057
+    deviation_vs_2_0_4: P1 telemetry 33.0 -> 24.8 Hz, max gap 60 -> 80 ms (DISARMED, freshness OK, 0 stale)
+  iot_side: UNKNOWN (chua kiem dashboard /api/raw)
+  shared_resource_risk: Wi-Fi/HTTP core 0 va I2C rung khi DISARMED chua do jitter tren phan cung
+  motion: NO-GO
+imu_rviz_display:
+  task: IMU-RVIZ-DISPLAY
+  node: src/robot_bringup/scripts/imu_markers
+  topic: /robot/imu_markers
+  inputs: [/imu/data_raw, /imu/data]
+  role: display only; khong vao EKF/dieu khien
+  rviz_configs: [robot_model_2d.rviz, robot_model_3d.rviz, robot.rviz]
+  offline: PASS_OFFLINE (7 test moi, runner 12/12, GUI, launcher, overlay)
+  hardware: UNKNOWN (chua mo RViz voi board)
+  incident_0030: USB/IP treo (esptool pid 19173 trang thai D); khong ghi flash; can usbipd detach/attach
+  user_focus: Robot
+  user_decision_20261206: chi chay firmware Robot (doan-drive-2.0.4); khong dung IoT va ban gop 2.1.0-iot nua
+  runtime_observed_0049: bridge thay log van ban IoT goc (IOT_FIRMWARE_DETECTED); nguon goc lan nap chua xac dinh
+slam_nav_dryrun:
+  task: SLAM-NAV-DRYRUN
+  packages_installed: [slam_toolbox, navigation2, nav2_amcl, nav2_bringup, nav2_map_server, nav2_rviz_plugins]
+  monitor_mode: SLAM va AMCL bat duoc; Nav2 chay thu khong cap lease /robot/navigation_enabled
+  new_launch: [src/robot_bringup/launch/slam.launch.py, src/robot_bringup/launch/navigation.launch.py]
+  motion_guards: bridge mode!=ros + MOTION_APPROVED_FIRMWARE rong (khong doi)
+  offline: PASS_OFFLINE (GUI smoke + mutation, launcher 7/7, launch 4/4, runner 12/12, STOP matrix khong doi)
+  hardware: UNKNOWN (encoder khi ngat nguon cong suat chua xac minh)
+  motion: NO-GO

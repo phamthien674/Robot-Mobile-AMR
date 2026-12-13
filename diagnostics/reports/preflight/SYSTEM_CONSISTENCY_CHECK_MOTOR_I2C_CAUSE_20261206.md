@@ -1,0 +1,5 @@
+# Phân tích FAULT/MOTOR_I2C · 2026-12-06
+
+Source lưu kho 2.0.7 gọi ensureStop ở setup và các đường dừng. Khi STOP trên một kênh thất bại, ensureStop đặt FAULT/MOTOR_I2C. Mẫu boot 3076170555 seq 6757 có motor_i2c [2,2] (ESP_FAIL, khác mã timeout 5) và ACK rỗng. Mẫu 16:06 và 276 mẫu 16:48 cùng boot có ACK [0,0] và FAULT; trạng thái không tự xóa khi STOP thành công. Ước tính boot khoảng 15:57:14 từ thời gian nhận trừ tick MCU, gần thời điểm WSL ghi symlink USB. Không có trace tại lần STOP lỗi đầu tiên, nên chưa xác định được lỗi lúc boot hay sau đó, hoặc nguồn logic/đường bus/driver là nguyên nhân vật lý.
+
+Source hiện hành và parser overlay 2.0.8, artifact 2.0.7/2.0.8 theo hồ sơ trước. Runtime gần nhất tự khai báo 2.0.7. Phiên này không thấy serial trong sandbox. Wiring, nguồn, xác minh MPU và Robot–IoT đồng thời không có bằng chứng mới. Không đổi code, flash, cổng, ROS hoặc trạng thái lỗi. GO phân tích offline, NO-GO chuyển động. Phép đo phân biệt nguyên nhân vật lý cần ghi nguồn logic và SDA/SCL ở lần lỗi kế tiếp trong điều kiện an toàn được duyệt.

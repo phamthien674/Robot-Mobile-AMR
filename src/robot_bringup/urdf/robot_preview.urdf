@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="doan_robot_preview">
+  <!--Visualization only. Only the 65 mm drive wheel diameter is measured.-->
+  <link name="base_link" />
+  <link name="body_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.28 0.14 0.055" />
+      </geometry>
+      <material name="body_link_color">
+        <color rgba="0.12 0.37 0.65 1" />
+      </material>
+    </visual>
+  </link>
+  <joint name="base_to_body_link" type="fixed">
+    <parent link="base_link" />
+    <child link="body_link" />
+    <origin xyz="0.02 0 0.0725" rpy="0 0 0" />
+  </joint>
+  <link name="left_wheel_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.0325" length="0.025" />
+      </geometry>
+      <material name="left_wheel_link_color">
+        <color rgba="0.13 0.15 0.17 1" />
+      </material>
+    </visual>
+  </link>
+  <joint name="base_to_left_wheel_link" type="fixed">
+    <parent link="base_link" />
+    <child link="left_wheel_link" />
+    <origin xyz="0 0.09 0.0325" rpy="0 0 0" />
+  </joint>
+  <link name="right_wheel_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.0325" length="0.025" />
+      </geometry>
+      <material name="right_wheel_link_color">
+        <color rgba="0.13 0.15 0.17 1" />
+      </material>
+    </visual>
+  </link>
+  <joint name="base_to_right_wheel_link" type="fixed">
+    <parent link="base_link" />
+    <child link="right_wheel_link" />
+    <origin xyz="0 -0.09 0.0325" rpy="0 0 0" />
+  </joint>
+  <link name="caster_wheel_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.57079632679 0 0" />
+      <geometry>
+        <cylinder radius="0.02" length="0.018" />
+      </geometry>
+      <material name="caster_wheel_link_color">
+        <color rgba="0.3 0.33 0.37 1" />
+      </material>
+    </visual>
+  </link>
+  <joint name="base_to_caster_wheel_link" type="fixed">
+    <parent link="base_link" />
+    <child link="caster_wheel_link" />
+    <origin xyz="-0.10 0 0.02" rpy="0 0 0" />
+  </joint>
+  <link name="laser_frame">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.032" length="0.03" />
+      </geometry>
+      <material name="laser_frame_color">
+        <color rgba="0.33 0.38 0.43 1" />
+      </material>
+    </visual>
+  </link>
+  <joint name="base_to_laser_frame" type="fixed">
+    <parent link="base_link" />
+    <child link="laser_frame" />
+    <origin xyz="0.07 0 0.126" rpy="0 0 0" />
+  </joint>
+  <link name="imu_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.021 0.016 0.006" />
+      </geometry>
+      <material name="imu_link_color">
+        <color rgba="0.08 0.54 0.32 1" />
+      </material>
+    </visual>
+  </link>
+  <joint name="base_to_imu_link" type="fixed">
+    <parent link="base_link" />
+    <child link="imu_link" />
+    <origin xyz="0 0 0.105" rpy="0 0 0" />
+  </joint>
+</robot>

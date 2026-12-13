@@ -1,0 +1,37 @@
+$ lsusb
+unable to initialize libusb: -99
+$ ls -l /dev/serial/by-id/
+ls: cannot access '/dev/serial/by-id/': No such file or directory
+$ ros2 pkg prefix robot_bringup
+/tmp/doan-stage02-ros.kG4Yop/install/robot_bringup
+$ ros2 node list --no-daemon
+getifaddrs: Operation not permitted
+getifaddrs: Operation not permitted
+getifaddrs: Operation not permitted
+2026-12-04 23:56:45.482 [TRANSPORT_UDP Error] Error creating socket: Operation not permitted -> Function init
+2026-12-04 23:56:45.482 [RTPS_PARTICIPANT Error] User transport failed to register. -> Function RTPSParticipantImpl
+$ ros2 topic list --no-daemon
+getifaddrs: Operation not permitted
+getifaddrs: Operation not permitted
+getifaddrs: Operation not permitted
+2026-12-04 23:56:46.567 [TRANSPORT_UDP Error] Error creating socket: Operation not permitted -> Function init
+2026-12-04 23:56:46.567 [RTPS_PARTICIPANT Error] User transport failed to register. -> Function RTPSParticipantImpl
+/parameter_events
+/rosout
+$ installed v2 bench/tune command --help (no ROS node or Serial)
+usage: bench_wheels [-h] --csv CSV [--duration DURATION]
+
+Capture protocol v2 telemetry only. No motor commands.
+
+options:
+  -h, --help           show this help message and exit
+  --csv CSV
+  --duration DURATION
+usage: tune_speed [-h] --csv CSV [--duration DURATION]
+
+Capture protocol v2 telemetry only. No motor commands.
+
+options:
+  -h, --help           show this help message and exit
+  --csv CSV
+  --duration DURATION

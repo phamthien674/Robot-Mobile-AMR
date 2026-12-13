@@ -1,0 +1,537 @@
+#!/usr/bin/env python3
+import json
+import math
+import time
+
+import rclpy
+import serial
+from nav_msgs.msg import Odometry
+from geometry_msgs.msg import Twist
+from drive_math import approach, caster_step, wheel_targets
+from sample_clock import SampleClock
+from serial_protocol import LineReader, Session, delta32, foreign_firmware, parse
+from rclpy.clock import Clock, ClockType
+from rclpy.executors import SingleThreadedExecutor, await_or_execute
+from rclpy.time import Time
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from sensor_msgs.msg import Imu, JointState
+from std_msgs.msg import Bool, String
+
+# Used only to keep left/right wheel targets symmetric while track is unmeasured.
+# Odometry and EKF stay disabled until a real track is configured.
+FALLBACK_TRACK = 0.15
+
+
+class BridgeExecutor(SingleThreadedExecutor):
+    # Humble's default executor discards rmw_message_info before callbacks.
+    _timed_topics = {"/cmd_vel", "/robot/navigation_enabled"}
+
+    def _take_subscription(self, subscription):
+        if subscription.topic_name in self._timed_topics:
+            with subscription.handle:
+                return subscription.handle.take_message(subscription.msg_type, subscription.raw)
+        return super()._take_subscription(subscription)
+
+    async def _execute_subscription(self, subscription, message):
+        if subscription.topic_name in self._timed_topics:
+            if message is not None:
+                await await_or_execute(subscription.callback, *message)
+        else:
+            await super()._execute_subscription(subscription, message)
+
+
+class Bridge(Node):
+    def __init__(self):
+        super().__init__("robot_usb")
+        self.device = self.declare_parameter("port", "").value
+        defaults = dict(left_diameter=0.0, right_diameter=0.0, track=0.0,
+                        left_counts=0.0, right_counts=0.0, left_sign=1, right_sign=1)
+        self.wheel = {key: self.declare_parameter(key, value).value
+                      for key, value in defaults.items()}
+        self.speed_calibrated = all(self.wheel[key] > 0 for key in
+                                    ("left_diameter", "right_diameter", "left_counts", "right_counts"))
+        self.odom_calibrated = self.speed_calibrated and self.wheel["track"] > 0
+        self.kp = self.declare_parameter("speed_kp", 0.0).value
+        self.ki = self.declare_parameter("speed_ki", 0.0).value
+        bias = self.declare_parameter("gyro_bias", [0., 0., 0.]).value
+        self.gyro_bias = tuple(bias)
+        self.gyro_variance = self.declare_parameter("gyro_variance", [0.01] * 3).value
+        self.sample_clock = SampleClock()
+        monitor_only = self.declare_parameter("monitor_only", False).value
+        self.speed_mode = not monitor_only and self.speed_calibrated and self.kp == .08 and self.ki == .5
+        self.main_imu_verified = self.declare_parameter("main_imu_verified", False).value
+        self.port = None
+        self.retry = 0.0
+        self.estop_requested = False
+        self.status = self.create_publisher(
+            String, "/robot/safety_state", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.reset_session()
+        self.pose = [0.0, 0.0, 0.0]
+        self.samples = self.create_publisher(String, "/robot/telemetry", qos_profile_sensor_data)
+        self.imu = self.create_publisher(Imu, "/imu/data_raw", qos_profile_sensor_data)
+        self.wheel_joints = []
+        if self.declare_parameter("publish_wheel_joints", False).value:
+            self.wheel_joints = [
+                self.declare_parameter("left_model_joint", "left_wheel_joint").value,
+                self.declare_parameter("right_model_joint", "right_wheel_joint").value,
+            ]
+        geometry = self.declare_parameter("caster_geometry", [0.] * 5).value
+        self.caster_geometry = geometry if self.wheel_joints and self.odom_calibrated and geometry[4] > 0 else None
+        self.caster_angles = (0., 0.)
+        self.wheel_angles = [0., 0.]
+        self.joints = self.create_publisher(JointState, "/joint_states", 5) if self.wheel_joints else None
+        self.odom = self.create_publisher(Odometry, "/wheel/odometry", 5)
+        self.create_subscription(String, "/robot/command", self.command,
+                                 QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
+        self.create_subscription(Bool, "/robot/emergency_stop", self.emergency_stop, 1)
+        self.create_subscription(Bool, "/robot/navigation_enabled", self.navigation_lease, 1)
+        self.create_subscription(Twist, "/cmd_vel", self.ros_velocity,
+                                 QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
+        self.steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
+        self.create_timer(.01, self.poll, clock=self.steady_clock)
+
+    def clear_motion(self):
+        self.moving = False
+        self.target = self.velocity = (0., 0.)
+        self.command_reference = None
+        self.last_command = float("-inf")
+        self.last_update = time.monotonic()
+
+    def revoke_authority(self):
+        self.clear_motion()
+        self.mode = self.arm_pending = None
+        self.arm_confirmed_at = float("inf")
+        self.arm_wall_ns = None
+        self.nav_until = 0.0
+        self.nav_owner = None
+        self.motion_fence = time.monotonic()
+        self.motion_wall_ns = time.time_ns()
+        self.last_ros_source = 0
+
+    def reset_session(self):
+        self.revoke_authority()
+        self.reader = LineReader()
+        self.link = Session()
+        self.sample_clock = SampleClock()
+        self.previous = None
+        self.last_sample = float("-inf")
+        self.driver_state = None
+        self.driver_reason = None
+        self.last_status = None
+        self.last_status_at = float("-inf")
+        self.last_estop_write = float("-inf")
+        self.clear_pending_until = 0.
+        self.foreign_at = float("-inf")
+
+    def report_status(self, now):
+        connected = self.active_link(now)
+        if connected:
+            reason = self.driver_reason
+        elif self.port is None:
+            reason = "SERIAL_UNAVAILABLE"
+        elif now - self.foreign_at < 2.:
+            reason = "IOT_FIRMWARE_DETECTED"
+        elif self.link.incompatible:
+            reason = "INCOMPATIBLE_FIRMWARE"
+        elif self.link.id is None:
+            reason = "WAITING_HELLO"
+        else:
+            reason = "WAITING_TELEMETRY"
+        msg = dict(connected=connected, session=self.link.id if connected else None,
+                   firmware=self.link.firmware,
+                   motion_supported=connected and self.speed_mode and self.link.motion_supported,
+                   state=self.driver_state if connected else None,
+                   reason=reason,
+                   mode=self.mode if connected else None, estop_requested=self.estop_requested)
+        if msg != self.last_status or now - self.last_status_at >= .1:
+            self.status.publish(String(data=json.dumps(msg)))
+            self.last_status = msg
+            self.last_status_at = now
+
+    def active_link(self, now):
+        return (self.port is not None and self.link.id is not None and
+                now - self.last_sample <= .12 and self.link.tick is not None and
+                self.link.fresh_tick(self.link.tick, now))
+
+    def write(self, command):
+        if self.port is None:
+            return False
+        try:
+            packet = command.encode("ascii")
+            if self.port.write(packet) != len(packet):
+                self.drop()
+                return False
+            return True
+        except (OSError, serial.SerialException):
+            self.drop()
+            return False
+
+    def drop(self):
+        port, self.port = self.port, None
+        self.reset_session()
+        self.retry = time.monotonic() + 1
+        if port is not None:
+            try:
+                port.close()
+            except (OSError, serial.SerialException):
+                pass
+
+    def halt(self, disarm=False):
+        if disarm:
+            self.revoke_authority()
+        else:
+            self.clear_motion()
+            self.motion_fence = time.monotonic()
+            self.motion_wall_ns = time.time_ns()
+        self.write("~" if disarm else "^")
+
+    def emergency_stop(self, message):
+        if message.data:
+            self.estop_requested = True
+            self.clear_pending_until = 0.
+            self.revoke_authority()
+            self.send_estop(time.monotonic())
+
+    def send_estop(self, now):
+        self.last_estop_write = now
+        self.write("!")
+
+    def command(self, message):
+        value = message.data
+        if value == "s":
+            self.halt()
+            return
+        if value == "disarm":
+            self.halt(disarm=True)
+            return
+        fields = value.split(":")
+        if len(fields) != 3 or len(value) > 72:
+            return
+        request, session, timestamp = fields
+        now = time.monotonic()
+        if not self.active_link(now) or session != str(self.link.id) or not timestamp.isdecimal():
+            return
+        issued = int(timestamp) / 1e9
+        if not 0 <= now - issued <= .12 or issued < self.motion_fence:
+            return
+        if (request in ("arm_manual", "arm_ros") and self.speed_mode and self.link.motion_supported and
+                self.driver_state == "DISARMED" and not self.estop_requested):
+            if issued < self.motion_fence or self.arm_pending is not None:
+                return
+            line = self.link.command("A", now)
+            if line and self.write(line):
+                self.arm_pending = ("manual" if request == "arm_manual" else "ros", now, self.link.command_sequence)
+            return
+        if request == "clear" and self.driver_state in ("ESTOP", "FAULT"):
+            self.revoke_authority()
+            line = self.link.command("C", now)
+            if line and self.write(line):
+                self.clear_pending_until = now + .25
+            return
+        # Manual drive for firmware 2.0.9 (wheel cap .60 m/s). A turn at 2.5 rad/s moves each
+        # wheel ~.26 m/s; the old .5-.7 rad/s left the wheels near the stall threshold.
+        manual = {"f": (.50, 0.), "b": (-.35, 0.), "l": (0., 2.5), "r": (0., -2.5),
+                  # Mapping speeds (GUI sends these while SLAM runs). The 7 Hz Camsense X2
+                  # needs < ~5 deg per scan and little wheel slip, or slam_toolbox stacks
+                  # rotated copies of the walls (2026-12-07: map->odom drifted 106 deg).
+                  "F": (.15, 0.), "B": (-.12, 0.), "L": (0., .6), "R": (0., -.6)}
+        if request in manual and self.mode == "manual" and issued >= max(self.arm_confirmed_at, self.motion_fence):
+            self.velocity_command(*manual[request], now, now - issued)
+
+    def fresh_ros_source(self, info):
+        stamp = info.get("source_timestamp", 0)
+        now = time.time_ns()
+        floor = max(self.arm_wall_ns or now, self.motion_wall_ns)
+        return type(stamp) is int and floor <= stamp and 0 <= now - stamp <= 120_000_000
+
+    def navigation_lease(self, message, info):
+        now = time.monotonic()
+        if not message.data:
+            self.nav_until = 0.
+            if self.mode == "ros" and self.moving:
+                self.halt(disarm=True)
+        elif self.mode == "ros" and self.active_link(now) and self.fresh_ros_source(info):
+            publishers = self.get_publishers_info_by_topic("/robot/navigation_enabled")
+            if len(publishers) == 1:
+                self.nav_until = now + .25
+
+    def ros_velocity(self, msg, info):
+        now = time.monotonic()
+        if (self.mode != "ros" or now >= self.nav_until or not self.active_link(now) or
+                not self.fresh_ros_source(info)):
+            return
+        publishers = self.get_publishers_info_by_topic("/cmd_vel")
+        if len(publishers) != 1:
+            self.halt(disarm=True)
+            return
+        owner = bytes(publishers[0].endpoint_gid)
+        sender = info.get("publisher_gid")
+        if sender is not None and bytes(sender) != owner:
+            return
+        if self.nav_owner is not None and owner != self.nav_owner:
+            self.halt(disarm=True)
+            return
+        source = info["source_timestamp"]
+        if source <= self.last_ros_source:
+            return
+        self.last_ros_source = source
+        self.nav_owner = owner
+        if any(value != 0 for value in (msg.linear.y, msg.linear.z, msg.angular.x, msg.angular.y)):
+            self.halt(disarm=True)
+            return
+        self.velocity_command(msg.linear.x, msg.angular.z, now, (time.time_ns() - source) / 1e9)
+
+    def velocity_command(self, vx, wz, now, source_age=0.):
+        if (not self.speed_mode or not self.link.motion_supported or
+                not self.active_link(now) or self.driver_state not in ("ARMED", "RUNNING")):
+            return
+        if not math.isfinite(vx) or not math.isfinite(wz) or (vx == 0 and wz == 0):
+            self.halt()
+            return
+        self.target = (max(-.40, min(.50, vx)), max(-3.0, min(3.0, wz)))
+        source_age = max(0., source_age)
+        self.command_reference = (self.link.tick - math.ceil(source_age * 1e6)) & 0xffffffff
+        # Prefer the clock-anchored bound at the issue time: the newest sample tick lags
+        # it by up to one or two 40 ms sample periods, which over USB/IP left too little
+        # of the 120 ms freshness budget and the ESP32 tripped WATCHDOG mid-drive.
+        anchored = self.link.reference_at(now - source_age)
+        if anchored is not None and delta32(anchored, self.command_reference) > 0:
+            self.command_reference = anchored
+        self.last_command = now - source_age
+        if not self.moving:
+            self.last_update = now
+        self.moving = True
+
+    def send_velocity(self, now):
+        dt = min(max(now - self.last_update, 0.), .05)
+        self.last_update = now
+        vx = approach(self.velocity[0], self.target[0], 1.0 * dt)
+        wz = approach(self.velocity[1], self.target[1], 4.0 * dt)
+        self.velocity = (vx, wz)
+        w = self.wheel
+        left, right = wheel_targets(vx, wz, w["track"] or FALLBACK_TRACK, .58)
+        # Quantize within the firmware limits even at the last decimal.
+        limit = (1300.0, 1300.0)  # counts/s, under 2.0.9's .60 m/s (~1325 counts/s) per wheel
+        targets = tuple(max(-cap, min(cap, speed * w[side + "_counts"] /
+                                     (math.pi * w[side + "_diameter"])))
+                        for side, speed, cap in zip(("left", "right"), (left, right), limit))
+        line = self.link.command("V", now, targets, self.command_reference)
+        if line and any(abs(target) >= .001 for target in targets):
+            self.write(line)
+
+    def accept_state(self, data, now):
+        self.driver_state, self.driver_reason = data["state"], data["reason"]
+        if self.clear_pending_until > now and self.driver_state == "DISARMED" and self.driver_reason == "CLEARED":
+            self.estop_requested = False
+            self.clear_pending_until = 0.
+        if (self.driver_state == "ARMED" and self.arm_pending is not None and
+                self.arm_pending[2] == data["arm_seq"]):
+            self.mode = self.arm_pending[0]
+            self.arm_pending = None
+            self.arm_confirmed_at = now
+            self.arm_wall_ns = time.time_ns()
+        elif self.driver_state in ("ESTOP", "FAULT") or (
+                self.driver_state == "DISARMED" and self.mode is not None):
+            self.revoke_authority()
+        elif self.driver_state == "RUNNING" and self.mode is None:
+            self.halt(disarm=True)
+
+    def handle_serial(self, chunk, now):
+        queued = []
+        for line in self.reader.feed(chunk):
+            data = parse(line)
+            if data is None:
+                if foreign_firmware(line):
+                    self.foreign_at = now
+                    self.get_logger().warning(
+                        "ESP32 đang chạy firmware IoT (không có IMU Robot 0x69). "
+                        "Chạy: python3 tools/switch_firmware.py robot --motor-power-off",
+                        throttle_duration_sec=5.0,
+                    )
+                continue
+            if data["type"] in ("hello", "sync"):
+                self.link.reply(data, now)
+                continue
+            if self.link.boot is not None and data["boot"] != self.link.boot:
+                # Any new boot requires a challenge and a deliberate ARM again.
+                self.halt(disarm=True)
+                self.reset_session()
+                return
+            if self.link.accept_sample(data, now):
+                queued.append(data)
+        clock = self.get_clock().now()
+        for data, stamp_ns, reset in self.sample_clock.stamp_batch(queued, clock.nanoseconds):
+            if reset:
+                self.previous = None
+            stamp = Time(nanoseconds=stamp_ns, clock_type=clock.clock_type).to_msg()
+            self.accept_state(data, now)
+            self.publish_sample(data, stamp)
+
+    def poll(self):
+        now = time.monotonic()
+        if self.port is None:
+            if self.device and now >= self.retry:
+                try:
+                    self.port = serial.Serial(self.device, 115200, timeout=0,
+                                              write_timeout=.02, exclusive=True)
+                    self.port.reset_input_buffer()
+                    if self.estop_requested:
+                        self.send_estop(now)
+                    else:
+                        self.write("~")
+                except (OSError, serial.SerialException) as error:
+                    self.get_logger().warning(str(error), throttle_duration_sec=5.)
+                    self.drop()
+            self.report_status(now)
+            return
+        # Give a new HELLO the same bounded wait as a session that has received samples.
+        last_activity = self.last_sample
+        if last_activity == float("-inf") and self.link.anchor is not None:
+            last_activity = self.link.anchor[2]
+        if self.link.id is not None and now - last_activity > .3:
+            self.halt(disarm=True)
+            self.reset_session()
+        elif self.moving and (not self.active_link(now) or now - self.last_command >= .12 or
+                              (self.mode == "ros" and now >= self.nav_until)):
+            self.halt(disarm=True)
+        elif self.arm_pending and now - self.arm_pending[1] >= .25:
+            self.halt(disarm=True)
+        if self.port is None:
+            return
+        try:
+            self.handle_serial(self.port.read(4096), time.monotonic())
+        except (OSError, serial.SerialException):
+            self.drop()
+            return
+        now = time.monotonic()
+        if self.port is None:
+            return
+        if (self.estop_requested and self.driver_state != "ESTOP" and
+                now >= self.clear_pending_until and now - self.last_estop_write >= .1):
+            self.send_estop(now)
+        if self.moving and self.active_link(now) and now - self.last_update >= .02:
+            self.send_velocity(now)
+        query = self.link.query(now) if self.port is not None else None
+        if query:
+            self.write(query)
+        self.report_status(now)
+
+    def publish_sample(self, data, stamp):
+        left, right, values, tick = data["left"], data["right"], data["imu"], data["us"]
+        self.last_sample = time.monotonic()
+        data["track"] = self.wheel["track"] if self.odom_calibrated else None
+        data["wheel_counts"] = [self.wheel["left_counts"], self.wheel["right_counts"]]
+        data["wheel_diameters"] = [self.wheel["left_diameter"], self.wheel["right_diameter"]]
+        data["wheel_signs"] = [self.wheel["left_sign"], self.wheel["right_sign"]]
+        data["speed_mode"] = self.speed_mode and self.link.motion_supported
+        data["main_imu_verified"] = self.main_imu_verified
+        data["control_mode"] = self.mode
+        data["connected"] = True
+        self.samples.publish(String(data=json.dumps(data)))
+        if values is not None:
+            msg = Imu()
+            msg.header.stamp, msg.header.frame_id = stamp, "imu_link"
+            msg.orientation_covariance[0] = -1
+            a = msg.linear_acceleration
+            a.x, a.y, a.z = (v * 9.80665 for v in values[:3])
+            g = msg.angular_velocity
+            g.x, g.y, g.z = (math.radians(v - bias) for v, bias in zip(values[3:], self.gyro_bias))
+            msg.linear_acceleration_covariance[0] = 0.25
+            for index, variance in enumerate(self.gyro_variance):
+                msg.angular_velocity_covariance[index * 4] = variance
+            self.imu.publish(msg)
+        else:
+            self.get_logger().warning(
+                "ESP32 trả imu=null; kiểm tra MPU Robot tại 0x69 và bus I2C.",
+                throttle_duration_sec=5.0,
+            )
+        previous = self.previous
+        self.previous = (left, right, tick)
+        if self.joints:
+            self.publish_wheel_joints(previous, self.previous, stamp)
+        if self.odom_calibrated and previous:
+            self.wheel_sample(previous, self.previous, stamp)
+
+    def publish_wheel_joints(self, previous, sample, stamp):
+        if previous:
+            angles = []
+            for index, side in enumerate(("left", "right")):
+                counts = self.wheel[f"{side}_counts"]
+                delta = delta32(sample[index], previous[index])
+                if counts <= 0 or abs(delta) > counts:
+                    break
+                angles.append(math.tau * delta * self.wheel[f"{side}_sign"] / counts)
+            if len(angles) == 2:
+                self.wheel_angles = [math.remainder(old + delta, math.tau)
+                                     for old, delta in zip(self.wheel_angles, angles)]
+                dt = ((sample[2] - previous[2]) & 0xffffffff) / 1e6
+                if self.caster_geometry and 0.005 <= dt <= 0.25:
+                    left = angles[0] * self.wheel["left_diameter"] / 2
+                    right = angles[1] * self.wheel["right_diameter"] / 2
+                    self.caster_angles = caster_step(
+                        *self.caster_angles, (left + right) / 2,
+                        (right - left) / self.wheel["track"], self.caster_geometry)
+        message = JointState()
+        message.header.stamp = stamp
+        message.name = self.wheel_joints
+        message.position = self.wheel_angles
+        if self.caster_geometry:
+            message.name = [*self.wheel_joints, "caster_swivel_joint", "caster_joint"]
+            message.position = [*self.wheel_angles, *self.caster_angles]
+        self.joints.publish(message)
+
+    def wheel_sample(self, previous, sample, stamp):
+        dt = ((sample[2] - previous[2]) & 0xffffffff) / 1e6
+        if not 0.005 <= dt <= 0.25:
+            return
+        w = self.wheel
+        distances = []
+        for index, side in enumerate(("left", "right")):
+            delta = delta32(sample[index], previous[index])
+            if abs(delta) > w[f"{side}_counts"]:
+                return
+            distances.append(delta * w[f"{side}_sign"] * math.pi
+                             * w[f"{side}_diameter"] / w[f"{side}_counts"])
+        left, right = distances
+        distance = (left + right) / 2
+        angle = (right - left) / w["track"]
+        x, y, yaw = self.pose
+        x += distance * math.cos(yaw + angle / 2)
+        y += distance * math.sin(yaw + angle / 2)
+        yaw = math.remainder(yaw + angle, 2 * math.pi)
+        self.pose = [x, y, yaw]
+        msg = Odometry()
+        msg.header.stamp, msg.header.frame_id = stamp, "odom"
+        msg.child_frame_id = "base_link"
+        msg.pose.pose.position.x, msg.pose.pose.position.y = x, y
+        msg.pose.pose.orientation.z = math.sin(yaw / 2)
+        msg.pose.pose.orientation.w = math.cos(yaw / 2)
+        msg.twist.twist.linear.x = distance / dt
+        msg.twist.twist.angular.z = angle / dt
+        msg.pose.covariance[35] = 0.2
+        msg.twist.covariance[0], msg.twist.covariance[7], msg.twist.covariance[35] = 0.02, 0.01, 0.05
+        self.odom.publish(msg)
+
+
+def main():
+    rclpy.init()
+    node = Bridge()
+    executor = BridgeExecutor()
+    executor.add_node(node)
+    try:
+        executor.spin()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        executor.shutdown()
+        if node.port:
+            node.write("~")
+        node.drop()
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

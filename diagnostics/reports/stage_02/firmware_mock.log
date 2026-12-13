@@ -1,0 +1,2 @@
+PASS Arduino loop: framing, boot/ARM, replay/legacy rejection, ESTOP/clear, watchdog, I2C stop failure
+PASS Safety core: both stall sides, startup grace, micros/sequence/counter rollover

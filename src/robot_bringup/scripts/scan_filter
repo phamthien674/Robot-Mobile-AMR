@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+import math
+import time
+
+import rclpy
+from nav_msgs.msg import Odometry
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
+from std_msgs.msg import String
+
+
+class KalmanScan(Node):
+    def __init__(self):
+        super().__init__("scan_kalman")
+        self.geometry = None
+        self.estimates = []
+        self.last_odom = float("-inf")
+        self.last_wheel = float("-inf")
+        self.stationary_since = None
+        self.last_drive = float("-inf")
+        self.output = self.create_publisher(LaserScan, "/scan/filtered", qos_profile_sensor_data)
+        self.create_subscription(LaserScan, "/scan", self.scan, qos_profile_sensor_data)
+        self.create_subscription(Odometry, "/odometry/filtered", self.odom, 5)
+        self.create_subscription(Odometry, "/wheel/odometry", self.wheel, 5)
+        self.create_subscription(String, "/robot/command", self.command, qos_profile_sensor_data)
+
+    def wheel(self, msg):
+        self.last_wheel = time.monotonic()
+        twist = msg.twist.twist
+        if abs(twist.linear.x) >= 0.015 or abs(twist.angular.z) >= 0.04:
+            self.stationary_since = None
+
+    def command(self, msg):
+        if msg.data in ("f", "b", "l", "r"):
+            self.last_drive = time.monotonic()
+
+    def odom(self, msg):
+        now = time.monotonic()
+        twist = msg.twist.twist
+        if (now - self.last_odom > 0.25 or
+                abs(twist.linear.x) >= 0.015 or abs(twist.angular.z) >= 0.04):
+            self.stationary_since = None
+        elif self.stationary_since is None:
+            self.stationary_since = now
+        self.last_odom = now
+
+    def scan(self, msg):
+        now = time.monotonic()
+        geometry = (len(msg.ranges), msg.angle_min, msg.angle_increment, msg.header.frame_id)
+        stable = (self.stationary_since is not None and now - self.stationary_since >= 0.5
+                  and now - self.last_wheel <= 0.25 and now - self.last_odom <= 0.25 and now - self.last_drive >= 0.5)
+        if geometry != self.geometry or not stable:
+            self.geometry = geometry
+            self.estimates = [None] * len(msg.ranges)
+        if stable:
+            for index, distance in enumerate(msg.ranges):
+                if not math.isfinite(distance) or not msg.range_min <= distance <= msg.range_max:
+                    self.estimates[index] = None
+                    continue
+                state = self.estimates[index]
+                if state is None or abs(distance - state[0]) > 0.10:
+                    self.estimates[index] = (distance, 0.0025)
+                    continue
+                mean, variance = state
+                predicted = variance + 0.0001
+                gain = predicted / (predicted + 0.0025)
+                mean += gain * (distance - mean)
+                self.estimates[index] = (mean, (1 - gain) * predicted)
+                msg.ranges[index] = mean
+        self.output.publish(msg)
+
+
+def main():
+    rclpy.init()
+    node = KalmanScan()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoAn Robot · Map Editor</title>
+<style>
+body{font:15px system-ui;background:#edf3f7;color:#142737;margin:24px}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit;padding:7px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+section{background:white;padding:12px;min-width:0}
+fieldset{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid #ccd7e1}
+.viewport{overflow:auto;max-height:64vh}
+canvas{display:block;width:100%;image-rendering:pixelated;background:#d4dce2;touch-action:none}
+#status{min-height:2.6em;overflow-wrap:anywhere}
+@media(max-width:850px){main{grid-template-columns:1fr}}
+</style>
+<h1>Chỉnh bản đồ</h1>
+<header>
+<fieldset><legend>Bản đồ và khung nhìn</legend>
+<select id="maps" aria-label="Bản đồ"></select><button id="load">Mở</button><button id="out">Thu nhỏ</button><button id="in">Phóng to</button><button id="fit">Vừa khung</button></fieldset>
+<fieldset><legend>Vẽ và vùng cấm</legend>
+<select id="shape" aria-label="Hình"><option value="brush">Cọ</option><option value="line">Đường</option><option value="rect">Chữ nhật</option><option value="polygon">Đa giác</option><option value="pan">Kéo bản đồ</option></select>
+<select id="brush" aria-label="Công cụ"><option value="100">Vật cản</option><option value="0">Ô trống</option><option value="-1">Unknown</option><option value="keepout">Vùng cấm</option><option value="remove">Xóa vùng cấm</option></select>
+<label>Cọ (m) <input id="size" type="number" min="0.01" max="1" step="0.01" value="0.05"></label>
+<button id="polygon">Khép đa giác</button><button id="undo">Hoàn tác</button><button id="redo">Làm lại</button></fieldset>
+<fieldset><legend>Làm sạch, kiểm tra và lưu</legend>
+<button id="clean">Xem thử dọn nhiễu</button><button id="diff">Khác biệt</button>
+<button id="preview">Xem costmap</button><button id="save">Lưu và chọn bản đồ</button><button id="copy">Chỉ lưu bản sao</button></fieldset>
+</header>
+<p id="status" role="status"></p>
+<main>
+<section><h2>Bản gốc</h2><canvas id="original"></canvas></section>
+<section><h2 id="draft">Bản chỉnh sửa</h2><div class="viewport" id="viewport"><canvas id="edited"></canvas></div></section>
+<section><h2>Costmap xem trước</h2><canvas id="cost"></canvas>
+<p>Trắng: trống · Hồng: inflation · Lam nhạt: sát vật cản · Tím đậm: vật cản · Xám: chưa biết</p>
+</section>
+</main>
+<script src="/editor.js" defer></script>
+</html>

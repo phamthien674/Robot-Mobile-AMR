@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Print MPU6050 calibration YAML from 30 seconds of stationary telemetry."""
+import json
+import math
+import statistics
+import time
+
+import rclpy
+import yaml
+from rclpy.qos import qos_profile_sensor_data
+from std_msgs.msg import String
+
+
+def main():
+    rclpy.init()
+    node = rclpy.create_node("measure_gyro")
+    samples = []
+    counts = None
+    session = None
+    started = last = None
+    failure = None
+
+    def collect(msg):
+        nonlocal counts, started, last, failure, session
+        try:
+            data = json.loads(msg.data)
+            if data.get("v") != 2 or data.get("connected") is not True:
+                return
+            identity = (data["boot"], data["session"])
+            if (data.get("main_imu_verified") is not True or data.get("state") != "DISARMED"
+                    or (session is not None and session != identity)):
+                failure = "Cần MPU chính đã xác minh, một phiên duy nhất và ESP32 DISARMED."
+                return
+            session = identity
+        except (ValueError, AttributeError, KeyError, TypeError):
+            return
+        now = time.monotonic()
+        reading = data["imu"]
+        current_counts = data["left"], data["right"]
+        if reading is None or (counts is not None and current_counts != counts):
+            failure = "MPU6050 không phản hồi hoặc encoder đã thay đổi. Đo lại khi xe đứng yên."
+            return
+        if last is not None and now - last > 0.3:
+            failure = "Telemetry bị gián đoạn. Đo lại khi kết nối ổn định."
+            return
+        if started is None:
+            started = now
+            counts = current_counts
+        last = now
+        samples.append(reading[3:])
+
+    node.create_subscription(String, "/robot/telemetry", collect, qos_profile_sensor_data)
+    deadline = time.monotonic() + 40
+    try:
+        while rclpy.ok() and time.monotonic() < deadline and not failure:
+            rclpy.spin_once(node, timeout_sec=.2)
+            if started is not None and last - started >= 30:
+                if len(samples) < 300:
+                    failure = "Không đủ mẫu IMU trong 30 giây."
+                    break
+                axes = tuple(zip(*samples))
+                bias = [statistics.mean(axis) for axis in axes]
+                variance = [statistics.variance(axis) * (math.pi / 180)**2 for axis in axes]
+                if all(math.isfinite(v) for v in variance):
+                    # A constant quantized reading is not a zero-noise sensor.
+                    variance = [max(v, 1e-6) for v in variance]
+                    print(yaml.safe_dump({"gyro_bias": bias, "gyro_variance": variance}))
+                    return 0
+                failure = "Phương sai không hợp lệ; kiểm tra dữ liệu MPU6050."
+        print(failure or "Hết thời gian chờ đủ dữ liệu MPU6050.")
+        return 1
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,143 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: nav2_rviz_plugins/Navigation 2
+    Name: Navigation 2
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid
+      Plane Cell Count: 20
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Bản đồ SLAM
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Global costmap
+      Color Scheme: costmap
+      Alpha: 0.50
+      Topic:
+        Value: /global_costmap/costmap
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Local costmap
+      Color Scheme: costmap
+      Alpha: 0.55
+      Topic:
+        Value: /local_costmap/costmap
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/RobotModel
+      Enabled: true
+      Name: Robot CAD
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: TF nét mảnh
+      Topic:
+        Value: /robot/tf_markers
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: MPU Robot (0x69)
+      Topic:
+        Value: /robot/imu_markers
+    - Class: rviz_default_plugins/LaserScan
+      Enabled: true
+      Name: LiDAR
+      Color Transformer: FlatColor
+      Color: 0; 255; 127
+      Style: Points
+      Size (Pixels): 4
+      Topic:
+        Value: /scan
+        Depth: 5
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+    - Class: nav2_rviz_plugins/ParticleCloud
+      Enabled: true
+      Name: Hạt AMCL
+      Color: 255; 25; 0
+      Shape: Arrow (Flat)
+      Arrow Length: 0.05
+      Topic:
+        Value: /particle_cloud
+        Depth: 5
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Odometry
+      Enabled: true
+      Name: Odometry EKF
+      # 2026-12-07: Keep 60 drew a fan of old arrows, and the default covariance ellipse
+      # (wheel-only EKF, position variance ~5 m^2) covered the whole map in magenta.
+      Keep: 1
+      Covariance:
+        Value: false
+        Position:
+          Value: false
+        Orientation:
+          Value: false
+      Shape:
+        Value: Arrow
+        Color: 255; 25; 0
+        Alpha: 1
+        Shaft Length: 0.25
+        Shaft Radius: 0.02
+        Head Length: 0.08
+        Head Radius: 0.05
+      Topic:
+        Value: /odometry/filtered
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/Polygon
+      Enabled: true
+      Name: Footprint
+      Topic:
+        Value: /local_costmap/published_footprint
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: Global path
+      Offset: {X: 0, Y: 0, Z: 0.04}
+      Topic:
+        Value: /plan
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: DWB local path
+      Offset: {X: 0, Y: 0, Z: 0.06}
+      Topic:
+        Value: /local_plan
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Name: TF
+      Marker Scale: 1
+      Show Axes: false
+      Show Arrows: false
+      Show Names: false
+  Enabled: true
+  Global Options:
+    Background Color: 32; 32; 32
+    # Default only: the dashboard starts rviz2 with -f odom (monitoring) or -f map (SLAM/AMCL).
+    Fixed Frame: odom
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /initialpose
+    - Class: nav2_rviz_plugins/GoalTool
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: TopDownOrtho
+      Scale: 70

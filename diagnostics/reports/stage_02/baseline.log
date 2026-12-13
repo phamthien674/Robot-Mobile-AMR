@@ -1,0 +1,22 @@
+test_parser_rejects_boolean_imu_axis (__main__.KnownDefects) ... expected failure
+test_parser_rejects_counter_outside_int32 (__main__.KnownDefects) ... expected failure
+test_reconnect_revokes_previous_lease (__main__.KnownDefects) ... expected failure
+test_stale_batch_does_not_refresh_motor_eligibility (__main__.KnownDefects) ... expected failure
+test_reconnect_clears_motion_and_first_write_is_stop (__main__.MockSafety) ... ok
+test_timeout_and_lease_stop (__main__.MockSafety) ... ok
+test_twist_limits_invalid_and_revoked_lease (__main__.MockSafety) ... ok
+test_serial_split_lines_and_ignored_messages (__main__.ParserAndFraming) ... ok
+test_telemetry_parser (__main__.ParserAndFraming) ... ok
+test_unterminated_buffer_limit (__main__.ParserAndFraming) ... ok
+test_python_and_yaml_parse (__main__.StaticChecks) ... ok
+test_device_reset_and_ros_clock_backwards (__main__.TimeAndKinematics) ... ok
+test_forward_wall_jump_reanchors_ros_stamp (__main__.TimeAndKinematics) ... ok
+test_gui_encoder_estimates (__main__.TimeAndKinematics) ... ok
+test_microsecond_wrap_and_duplicate (__main__.TimeAndKinematics) ... ok
+test_odometry_and_joint_counter_wrap (__main__.TimeAndKinematics) ... ok
+test_targets_slew_and_caster (__main__.TimeAndKinematics) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.083s
+
+OK (expected failures=4)

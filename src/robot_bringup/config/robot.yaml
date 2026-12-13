@@ -1,0 +1,40 @@
+# Lengths are meters. Counts are per full revolution of the wheel.
+wheels:
+  # Người dùng đo thực tế 2026-12-06: đường kính 65 mm, khoảng cách tâm hai bánh 208 mm
+  # (CAD RobotUDRF 208,613 mm). Track hiệu dụng cho odometry cần UMBmark khi được phép chạy.
+  left_diameter: 0.065
+  right_diameter: 0.065
+  track: 0.208
+  # Đo quay tay 2026-12-06, nguồn động cơ ngắt, fw doan-drive-2.0.4 (diagnostics/results/wheel_calib.*):
+  # trái 4 lượt x 10 vòng (SD 1 đếm); phải 16 lượt x 10 vòng (SD 29 đếm, encoder phải nhiễu khi quay).
+  left_counts: 451.75
+  right_counts: 450.95
+  left_sign: -1
+  right_sign: 1
+# Leave null until measured. Enter [x, y, z, roll, pitch, yaw] in m and rad.
+imu_pose: null
+lidar_pose: null
+# PI gains in PWM per count/s and PWM per count. Zero Ki keeps PWM test mode.
+# Bench-tuned 2026-12-03 at 0.15-0.7 m/s: 0.0-0.7% speed error, 0.0-0.6% wheel mismatch.
+speed_kp: 0.08
+speed_ki: 0.5
+# Average stationary gyro readings in degrees/s, in sensor axes.
+gyro_bias: null
+# Bao ngoài CAD, làm tròn ra ngoài từ base_link: [trước, sau, trái, phải].
+footprint_m: [0.235, 0.100, 0.131, 0.131]
+# Khối lượng thực tế (kg), bổ sung sau khi cân.
+mass_kg: null
+# Kích thước và tọa độ tham chiếu từ RobotUDRF, tính bằng mét.
+geometry_cad:
+  dimensions_m: {length: 0.33348584, width: 0.26015991, height: 0.25425}
+  drive_tire_diameter_m: 0.068
+  left_wheel_center_m: [0.0, 0.104306538, 0.034000003]
+  right_wheel_center_m: [0.0, -0.104306538, 0.034000003]
+  caster_swivel_center_m: [0.186750015, 0.0, 0.049750003]
+  caster_wheel_center_m: [0.168250015, -0.000206526, 0.023728679]
+  lidar_mount_reference_m: [0.186554755, -0.000159919, 0.198750003]
+  imu_module_reference_m: [0.051840840, -0.000566406, 0.059245003]
+inflation_radius: 0.30
+cost_scaling_factor: 10.0
+# Stationary gyro variance, in sensor axes and (rad/s)^2.
+gyro_variance: null

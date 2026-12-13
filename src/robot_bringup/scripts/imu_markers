@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Show the Robot MPU (0x69) in RViz: acceleration and angular-velocity arrows,
+the Madgwick attitude and a live readout. Display only; never feeds EKF or control."""
+import math
+import time
+
+import rclpy
+from builtin_interfaces.msg import Duration
+from geometry_msgs.msg import Point
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Imu
+from visualization_msgs.msg import Marker, MarkerArray
+
+STALE_S = 0.5
+ACCEL_SCALE = 0.02    # m of arrow per m/s^2 (1 g ~ 0.2 m)
+GYRO_SCALE = 0.5      # m of arrow per rad/s
+ARROW_MAX = 0.4
+ATTITUDE_OFFSET = 0.30  # attitude triad drawn above base_link
+NAMESPACE = "imu"
+
+
+def euler(q):
+    """Roll, pitch, yaw in degrees from a unit quaternion (x, y, z, w)."""
+    x, y, z, w = q
+    roll = math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))
+    pitch = math.asin(max(-1.0, min(1.0, 2 * (w * y - z * x))))
+    yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+    return tuple(math.degrees(v) for v in (roll, pitch, yaw))
+
+
+def _marker(frame, marker_id, kind, color, stamp=None):
+    msg = Marker()
+    msg.header.frame_id = frame
+    if stamp is not None:
+        msg.header.stamp = stamp
+    msg.ns, msg.id, msg.type, msg.action = NAMESPACE, marker_id, kind, Marker.ADD
+    msg.frame_locked = True
+    msg.lifetime = Duration(nanosec=int(STALE_S * 1e9))
+    msg.pose.orientation.w = 1.0
+    msg.color.r, msg.color.g, msg.color.b = color
+    msg.color.a = 1.0
+    return msg
+
+
+def _arrow(marker_id, vector, scale, color):
+    x, y, z = (v * scale for v in vector)
+    length = math.sqrt(x * x + y * y + z * z)
+    if length > ARROW_MAX:
+        x, y, z = (v * ARROW_MAX / length for v in (x, y, z))
+        length = ARROW_MAX
+    msg = _marker("imu_link", marker_id, Marker.ARROW, color)
+    msg.points = [Point(), Point(x=x, y=y, z=z)]
+    msg.scale.x, msg.scale.y, msg.scale.z = 0.006, 0.012, min(0.02, max(length / 3, 0.002))
+    return msg
+
+
+def build_markers(raw, orientation, rate_hz):
+    """raw: (accel m/s^2 xyz, gyro rad/s xyz) or None if stale; orientation: quaternion xyzw or None."""
+    markers = []
+    if raw is None:
+        text = _marker("imu_link", 0, Marker.TEXT_VIEW_FACING, (1.0, 0.35, 0.35))
+        text.pose.position.z = 0.12
+        text.scale.z = 0.03
+        text.text = "MPU 0x69: NO DATA"
+        return [text]
+    accel, gyro = raw
+    markers.append(_arrow(1, accel, ACCEL_SCALE, (0.1, 0.9, 0.2)))
+    markers.append(_arrow(2, gyro, GYRO_SCALE, (0.9, 0.2, 0.9)))
+    lines = [
+        f"MPU 0x69  {rate_hz:4.1f} Hz",
+        "acc [m/s2] " + " ".join(f"{v:+6.2f}" for v in accel),
+        "gyro [deg/s] " + " ".join(f"{math.degrees(v):+6.2f}" for v in gyro),
+    ]
+    if orientation is not None:
+        roll, pitch, yaw = euler(orientation)
+        lines.append(f"R/P/Y [deg] {roll:+6.1f} {pitch:+6.1f} {yaw:+6.1f}")
+        for index, (end, color) in enumerate(((Point(x=0.12), (1., 0., 0.)),
+                                              (Point(y=0.12), (0., 1., 0.)),
+                                              (Point(z=0.12), (0., 0., 1.)))):
+            axis = _marker("base_link", 10 + index, Marker.LINE_LIST, color)
+            axis.pose.position.z = ATTITUDE_OFFSET
+            axis.pose.orientation.x, axis.pose.orientation.y, axis.pose.orientation.z, \
+                axis.pose.orientation.w = orientation
+            axis.scale.x = 0.006
+            axis.points = [Point(), end]
+            markers.append(axis)
+        lines.append("(Madgwick, gyro not calibrated)")
+    else:
+        lines.append("Madgwick: no /imu/data")
+    text = _marker("imu_link", 0, Marker.TEXT_VIEW_FACING, (1.0, 1.0, 1.0))
+    text.pose.position.z = 0.12
+    text.scale.z = 0.022
+    # RViz text markers only render ASCII glyphs.
+    text.text = "\n".join(lines)
+    markers.append(text)
+    return markers
+
+
+class ImuMarkers(Node):
+    def __init__(self):
+        super().__init__("robot_imu_markers")
+        self.raw = self.orientation = None
+        self.raw_at = self.orientation_at = float("-inf")
+        self.arrivals = []
+        self.create_subscription(Imu, "/imu/data_raw", self.on_raw, qos_profile_sensor_data)
+        self.create_subscription(Imu, "/imu/data", self.on_filtered, qos_profile_sensor_data)
+        self.publisher = self.create_publisher(MarkerArray, "/robot/imu_markers", 1)
+        self.create_timer(0.1, self.publish_markers)
+
+    def on_raw(self, msg):
+        a, g = msg.linear_acceleration, msg.angular_velocity
+        values = (a.x, a.y, a.z, g.x, g.y, g.z)
+        if not all(math.isfinite(v) for v in values):
+            return
+        now = time.monotonic()
+        self.raw, self.raw_at = (values[:3], values[3:]), now
+        self.arrivals = [t for t in self.arrivals if now - t <= 1.0] + [now]
+
+    def on_filtered(self, msg):
+        q = msg.orientation
+        values = (q.x, q.y, q.z, q.w)
+        norm = math.sqrt(sum(v * v for v in values))
+        if math.isfinite(norm) and abs(norm - 1) < 0.01:
+            self.orientation, self.orientation_at = values, time.monotonic()
+
+    def publish_markers(self):
+        now = time.monotonic()
+        raw = self.raw if now - self.raw_at < STALE_S else None
+        orientation = self.orientation if now - self.orientation_at < STALE_S else None
+        rate = len([t for t in self.arrivals if now - t <= 1.0])
+        markers = build_markers(raw, orientation, float(rate))
+        stamp = self.get_clock().now().to_msg()
+        for msg in markers:
+            msg.header.stamp = stamp
+        self.publisher.publish(MarkerArray(markers=markers))
+
+
+def main():
+    rclpy.init()
+    node = ImuMarkers()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

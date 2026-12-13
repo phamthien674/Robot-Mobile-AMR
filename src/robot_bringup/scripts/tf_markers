@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Draw the robot's TF axes and parent arrows at independent width and length."""
+import math
+from xml.etree import ElementTree as ET
+
+import rclpy
+from builtin_interfaces.msg import Duration
+from geometry_msgs.msg import Point
+from rclpy.node import Node
+from rclpy.time import Time
+from tf2_ros import Buffer, TransformException, TransformListener
+from visualization_msgs.msg import Marker, MarkerArray
+
+
+def marker(frame, namespace, marker_id, kind, points, color):
+    msg = Marker()
+    msg.header.frame_id = frame
+    msg.ns, msg.id, msg.type = namespace, marker_id, kind
+    msg.frame_locked = True
+    msg.lifetime = Duration(nanosec=500_000_000)
+    msg.pose.orientation.w = 1.0
+    msg.scale.x = 0.001
+    msg.color.r, msg.color.g, msg.color.b = color
+    msg.color.a = 1.0
+    msg.points = points
+    return msg
+
+
+class TfMarkers(Node):
+    def __init__(self):
+        super().__init__("robot_tf_markers")
+        robot = ET.fromstring(self.declare_parameter("robot_description", "").value)
+        self.links = [link.attrib["name"] for link in robot.findall("link")]
+        self.edges = [(joint.find("child").attrib["link"], joint.find("parent").attrib["link"])
+                      for joint in robot.findall("joint")]
+        self.buffer = Buffer()
+        self.listener = TransformListener(self.buffer, self)
+        self.publisher = self.create_publisher(MarkerArray, "/robot/tf_markers", 1)
+        self.timer = self.create_timer(0.05, self.publish_markers)
+
+    def publish_markers(self):
+        markers = []
+        for frame in self.links:
+            if frame != "base_link" and not self.buffer.can_transform("base_link", frame, Time()):
+                continue
+            for index, (end, color) in enumerate((
+                (Point(x=0.2), (1., 0., 0.)),
+                (Point(y=0.2), (0., 1., 0.)),
+                (Point(z=0.2), (0., 0., 1.)),
+            )):
+                markers.append(marker(frame, frame + "/axes", index, Marker.LINE_LIST,
+                                      [Point(), end], color))
+        for child, parent in self.edges:
+            try:
+                translation = self.buffer.lookup_transform(child, parent, Time()).transform.translation
+            except TransformException:
+                continue
+            distance = math.hypot(translation.x, translation.y, translation.z)
+            if distance <= 0.001:
+                continue
+            end = Point(x=translation.x, y=translation.y, z=translation.z)
+            arrow = marker(child, child + "/parent", 0, Marker.ARROW,
+                           [Point(), end], (0.8, 0.8, 0.3))
+            arrow.scale.y = 0.003
+            arrow.scale.z = min(0.006, distance / 3)
+            markers.append(arrow)
+        self.publisher.publish(MarkerArray(markers=markers))
+
+
+def main():
+    rclpy.init()
+    node = TfMarkers()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

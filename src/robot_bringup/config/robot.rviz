@@ -1,0 +1,51 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Bản đồ SLAM
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid
+      Plane Cell Count: 20
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: MPU Robot (0x69)
+      Topic:
+        Value: /robot/imu_markers
+    - Class: rviz_default_plugins/LaserScan
+      Enabled: true
+      Name: LiDAR
+      Color Transformer: FlatColor
+      Color: 0; 255; 127
+      Style: Points
+      Size (Pixels): 4
+      Topic:
+        Value: /scan
+        Depth: 5
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Odometry
+      Enabled: true
+      Name: Odometry EKF
+      Keep: 60
+      Topic:
+        Value: /odometry/filtered
+        Reliability Policy: Reliable
+  Enabled: true
+  Global Options:
+    Background Color: 32; 32; 32
+    Fixed Frame: laser
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: TopDownOrtho
+      Scale: 70

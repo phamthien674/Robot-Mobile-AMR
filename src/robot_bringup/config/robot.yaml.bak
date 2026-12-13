@@ -1,0 +1,23 @@
+# Lengths are meters. Counts are per full revolution of the wheel.
+wheels:
+  left_diameter: 0.065
+  right_diameter: 0.065
+  track: 0.0
+  left_counts: 0.0
+  right_counts: 0.0
+  left_sign: 1
+  right_sign: 1
+# Leave null until measured. Enter [x, y, z, roll, pitch, yaw] in m and rad.
+imu_pose: null
+lidar_pose: null
+# PI gains in PWM per count/s and PWM per count. Zero Ki keeps PWM test mode.
+speed_kp: 0.0
+speed_ki: 0.0
+# Average stationary gyro readings in degrees/s, in sensor axes.
+gyro_bias: null
+# Measured from base_link: [front, rear, left, right] in meters.
+footprint_m: null
+inflation_radius: 0.30
+cost_scaling_factor: 10.0
+# Stationary gyro variance, in sensor axes and (rad/s)^2.
+gyro_variance: null

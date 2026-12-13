@@ -1,0 +1,33 @@
+test_calibration_csv_excludes_unverified_imu (__main__.ControlAndSession) ... ok
+test_duplicate_out_of_order_and_previous_session (__main__.ControlAndSession) ... ok
+test_emergency_intent_survives_reconnect (__main__.ControlAndSession) ... ok
+test_hello_requires_challenge_version_and_bounded_rtt (__main__.ControlAndSession) ... ok
+test_humble_executor_preserves_command_metadata (__main__.ControlAndSession) ... ok
+test_manual_arm_ack_governs_motion_and_stale_commands_rejected (__main__.ControlAndSession) ... ok
+test_no_motion_without_firmware_ack_and_estop_clears_authority (__main__.ControlAndSession) ... ok
+test_periodic_sync_and_tick_wrap (__main__.ControlAndSession) ... ok
+test_reconnect_clears_motion_and_first_write_is_stop (__main__.ControlAndSession) ... ok
+test_reset_discards_authority_and_requires_fresh_handshake (__main__.ControlAndSession) ... ok
+test_ros_forward_and_backward_2_7_seconds (__main__.ControlAndSession) ... ok
+test_ros_owner_and_delayed_twist (__main__.ControlAndSession) ... ok
+test_timeout_and_lease_stop (__main__.ControlAndSession) ... ok
+test_twist_limits_invalid_and_revoked_lease (__main__.ControlAndSession) ... ok
+test_parser_rejects_boolean_imu_axis (__main__.DefectRegression) ... ok
+test_parser_rejects_counter_outside_int32 (__main__.DefectRegression) ... ok
+test_reconnect_revokes_previous_lease (__main__.DefectRegression) ... ok
+test_stale_batch_does_not_refresh_motor_eligibility (__main__.DefectRegression) ... ok
+test_serial_split_lines_and_ignored_messages (__main__.ParserAndFraming) ... ok
+test_telemetry_parser (__main__.ParserAndFraming) ... ok
+test_unterminated_buffer_limit (__main__.ParserAndFraming) ... ok
+test_python_and_yaml_parse (<run_path>.StaticChecks) ... ok
+test_device_reset_and_ros_clock_backwards (__main__.TimeAndKinematics) ... ok
+test_forward_wall_jump_reanchors_ros_stamp (__main__.TimeAndKinematics) ... ok
+test_gui_encoder_estimates (__main__.TimeAndKinematics) ... ok
+test_microsecond_wrap_and_duplicate (__main__.TimeAndKinematics) ... ok
+test_odometry_and_joint_counter_wrap (__main__.TimeAndKinematics) ... ok
+test_targets_slew_and_caster (__main__.TimeAndKinematics) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 0.112s
+
+OK
