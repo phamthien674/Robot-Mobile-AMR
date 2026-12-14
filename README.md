@@ -1,413 +1,440 @@
-# Hiển thị LiDAR 2D trong RViz
+# Robot-Mobile-AMR – Robot tự hành 2 bánh vi sai (2WD) dùng LiDAR 2D, Mini PC, ESP32-S3 và ROS 2
 
-## Trạng thái triển khai Nhiệm vụ 02
+![ROS 2](https://img.shields.io/badge/ROS%202-Humble-22314E?logo=ros)
+![ESP32-S3](https://img.shields.io/badge/MCU-ESP32--S3-E7352C?logo=espressif&logoColor=white)
+![LiDAR](https://img.shields.io/badge/LiDAR-Camsense%20X2-0A7BBB)
+![SLAM](https://img.shields.io/badge/SLAM-slam__toolbox-4C9A2A)
+![Nav2](https://img.shields.io/badge/Navigation-Nav2%20%2B%20AMCL-6A1B9A)
+![GUI](https://img.shields.io/badge/GUI-PyQt6-41CD52?logo=qt&logoColor=white)
+![Firmware](https://img.shields.io/badge/firmware-doan--drive--2.0.9-555)
 
-Mã nguồn điều khiển chuyển sang giao thức USB v2 và yêu cầu firmware xác nhận
-ARM. Firmware v2 đã được chuẩn bị cho bước kiểm tra phần cứng riêng. Các lệnh
-thử PWM/PI ở phần lịch sử bên dưới thuộc giao thức cũ. Bản v2 của
-`bench_wheels` và `tune_speed` chỉ ghi CSV từ telemetry, không mở serial
-và không điều khiển motor. Xem [báo cáo triển khai](diagnostics/reports/stage_02/IMPLEMENTATION_REPORT.md)
-và [kế hoạch kiểm thử phần cứng](diagnostics/reports/stage_02/HARDWARE_TEST_PLAN.md).
+> **Đồ án môn học Đồ án Robot (MET456) – Trường Đại học Công nghệ TP.HCM (HUTECH), ngành Robot và Trí tuệ nhân tạo.**
+> Đề tài: *Thiết kế và thi công robot di động tự hành hai bánh chủ động (2WD), ứng dụng LiDAR 2D, Mini PC và ESP32-S3 để xây dựng bản đồ và điều hướng trong nhà.*
 
-Gói `lidar_viewer` hiển thị dữ liệu `sensor_msgs/msg/LaserScan` do driver của LiDAR phát. Chạy driver tương ứng với model LiDAR trong một terminal trên mini PC trước khi mở RViz.
+Robot gồm **2 tầng xử lý**:
 
-## Camsense X2 trên ROS 2 Humble
+- **ESP32-S3 (tầng thấp):** đọc encoder hai bánh, chạy vòng điều khiển tốc độ PI, gửi lệnh tới driver động cơ **MKE-M18** qua I²C, đọc IMU **MPU6050**, và giữ **máy trạng thái an toàn** (watchdog 200 ms, ESTOP, phát hiện kẹt bánh).
+- **Mini PC chạy ROS 2 Humble (tầng cao):** nhận dữ liệu qua **giao thức USB-Serial có phiên bản v2**, tính **wheel odometry**, lọc IMU bằng **Madgwick**, hợp nhất bằng **EKF** (`robot_localization`), lập bản đồ bằng **SLAM Toolbox** với **LiDAR Camsense X2**, định vị **AMCL** và điều hướng **Nav2**. Kèm **GUI PyQt6** để giám sát, ARM/DISARM, dừng khẩn, quản lý bản đồ và đặt đích.
 
-Launch tích hợp dùng driver ROS 2 của Camsense. Cấu hình mặc định lấy theo
-model `X2M` trong tài liệu của hãng, qua cổng serial với baud rate `115200`.
+---
+
+## 📑 Mục lục
+
+1. [Video demo](#-video-demo)
+2. [Sinh viên thực hiện](#-sinh-viên-thực-hiện)
+3. [Sơ đồ khối hệ thống](#-sơ-đồ-khối-hệ-thống)
+4. [Phần cứng & thông số đã đo](#-phần-cứng--thông-số-đã-đo)
+5. [Cấu trúc repo](#-cấu-trúc-repo)
+6. [Dữ liệu cảm biến & tiền xử lý](#-dữ-liệu-cảm-biến--tiền-xử-lý)
+7. [Đầu vào → đầu ra của từng tầng](#-đầu-vào--đầu-ra-của-từng-tầng)
+8. [Kết quả thực nghiệm](#-kết-quả-thực-nghiệm)
+9. [Cài đặt & chạy nhanh](#️-cài-đặt--chạy-nhanh)
+10. [Ưu điểm](#-ưu-điểm)
+11. [Nhược điểm](#️-nhược-điểm)
+12. [Lỗ hổng còn sót & cách khắc phục](#-lỗ-hổng-còn-sót--cách-khắc-phục)
+13. [Hướng phát triển](#️-hướng-phát-triển)
+14. [Tài liệu](#-tài-liệu)
+
+---
+
+## 🎬 Video demo
+
+[![Video robot tự hành – bản đồ SLAM và robot chạy thật](docs/images/video_tuhanh_thumb.jpg)](https://github.com/phamthien674/Robot-Mobile-AMR/releases/download/1.0.0/Video_TuHanh.mp4)
+
+Video nằm trong **[Release 1.0.0](https://github.com/phamthien674/Robot-Mobile-AMR/releases/tag/1.0.0)**. Bấm link để **tải file `.mp4` về**, rồi mở bằng trình xem video (GitHub không phát video ngay trên trang).
+
+| Video | Thời lượng | Dung lượng | Tải về |
+|---|:-:|:-:|---|
+| Bản đồ SLAM + robot chạy trong phòng | 44 giây (quay dọc 720×1280) | 11,8 MB | **[▶ Video_TuHanh.mp4](https://github.com/phamthien674/Robot-Mobile-AMR/releases/download/1.0.0/Video_TuHanh.mp4)** |
+| Video thực nghiệm đầy đủ | 2 phút 03 giây (quay dọc 720×1280) | 32,3 MB | **[▶ VideoThucNghiem.mp4](https://github.com/phamthien674/Robot-Mobile-AMR/releases/download/1.0.0/VideoThucNghiem.mp4)** |
+
+**Nội dung `Video_TuHanh.mp4`:**
+
+| Thời điểm | Nội dung |
+|---|---|
+| 0:00 – 0:22 | Màn hình laptop hiển thị **bản đồ lưới 2D** đang được dựng: vùng trống màu trắng, tường và vật cản màu đen, điểm quét LiDAR màu xanh quanh robot. |
+| 0:22 – 0:44 | **Robot thật** chạy trên sàn trong phòng, đi qua giữa bình chữa cháy và thùng carton dùng làm vật cản; trên robot thấy Mini PC, LiDAR và chassis hai tầng. |
+
+`VideoThucNghiem.mp4` xen kẽ hai loại cảnh trên: màn hình bản đồ trên laptop, thao tác điều khiển trên laptop, và robot chạy quanh các vật cản trong phòng.
+
+> Video không cho biết robot đang được lái tay hay đang chạy theo Nav2. Theo báo cáo, **điều hướng tự hành tới đích chưa được nghiệm thu** (xem [Kết quả](#-kết-quả-thực-nghiệm)).
+
+---
+
+## 👥 Sinh viên thực hiện
+
+| STT | Họ và tên | GitHub | Vai trò |
+|:-:|---|---|---|
+| 1 | Lê Phạm Duy Khôi | – | Sinh viên thực hiện (theo báo cáo) |
+| 2 | Phạm Thành Thiện | [@phamthien674](https://github.com/phamthien674) | Sinh viên thực hiện (theo báo cáo), chủ repo |
+| 3 | Lại Đỗ Minh Quân | [@MinhQuan1411](https://github.com/MinhQuan1411) | Đồng tác giả repo |
+
+- **Giảng viên hướng dẫn:** Nguyễn Trọng Hải
+- **Lớp:** 23DRTA1. Giao đề 28/09/2026, nộp báo cáo 06/12/2026.
+- **Báo cáo đầy đủ:** [`BaocaoDoanRobot_theo_cau_truc_PDF.docx`](BaocaoDoanRobot_theo_cau_truc_PDF.docx) (5 chương, 38 bảng, phụ lục A–G).
+
+---
+
+## 🧩 Sơ đồ khối hệ thống
+
+### 1. Kiến trúc phần cứng – phần mềm 2 tầng
+
+```mermaid
+flowchart LR
+    subgraph PC["💻 Mini PC · Ubuntu + ROS 2 Humble"]
+        direction TB
+        GUI["🖥️ GUI PyQt6<br/>app.py · ARM / DISARM / DỪNG KHẨN<br/>quản lý bản đồ · đặt đích"]
+        BR["🔌 usb_bridge<br/>serial_protocol v2<br/>session · challenge · kiểm tra tuổi mẫu"]
+        EST["🧮 Ước lượng trạng thái<br/>wheel odometry · Madgwick · EKF"]
+        SLAM["🗺️ SLAM Toolbox<br/>bản đồ 0,05 m/ô"]
+        NAV["🧭 AMCL + Nav2<br/>costmap · planner · controller"]
+        RVIZ["📺 RViz2<br/>RobotModel · TF · scan · map"]
+    end
+
+    subgraph MCU["⚙️ ESP32-S3 · firmware doan-drive-2.0.9"]
+        direction TB
+        SAFE["🛡️ Máy trạng thái an toàn<br/>watchdog 200 ms · ESTOP · stall"]
+        PI["🎛️ PI tốc độ 2 bánh<br/>kp 0,08 · ki 0,5"]
+        ENC["🔢 Đọc encoder<br/>GPIO 4/5 trái · 6/7 phải"]
+    end
+
+    LID["📡 LiDAR 2D<br/>Camsense X2"]
+    DRV["🔋 Driver MKE-M18<br/>I²C 0x40"]
+    MOT["🛞 2 × GA25-370<br/>12 V · 280 RPM · encoder"]
+    IMU["🧭 MPU6050<br/>I²C 0x69"]
+
+    LID -- "USB-UART · /scan" --> SLAM
+    LID -.-> RVIZ
+    GUI <--> BR
+    BR <-- "USB-Serial 115200<br/>khung tin v2" --> SAFE
+    SAFE --> PI
+    PI -- "I²C 100 kHz<br/>SDA 8 · SCL 9" --> DRV
+    DRV --> MOT
+    MOT -- "xung A/B" --> ENC
+    ENC --> PI
+    IMU -- "I²C" --> SAFE
+    BR --> EST
+    EST --> SLAM
+    SLAM --> NAV
+    NAV -- "cmd_vel" --> BR
+    EST -.-> RVIZ
+    SLAM -.-> RVIZ
+
+    classDef input fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef ctrl fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+    classDef comm fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#E65100
+    classDef proc fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+    classDef out fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    class LID,IMU,ENC input
+    class SAFE,PI,GUI ctrl
+    class BR comm
+    class EST,SLAM,NAV proc
+    class DRV,MOT,RVIZ out
+    style PC fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+    style MCU fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+```
+
+> 🔵 Cảm biến · 🟢 Điều khiển · 🟡 Truyền thông · 🟣 Xử lý ROS 2 · 🔴 Chấp hành / hiển thị
+
+### 2. Luồng ước lượng vị trí, lập bản đồ và điều hướng
+
+```mermaid
+flowchart LR
+    E["🔢 Encoder trái/phải<br/>451,75 / 450,95 xung/vòng"] --> WO["📐 Wheel odometry<br/>/wheel/odometry<br/>bánh 65 mm · vệt 208 mm"]
+    I["🧭 MPU6050<br/>/imu/data_raw"] --> MG["🌀 Madgwick<br/>use_mag = false<br/>/imu/data"]
+    WO --> EKF["🧮 EKF robot_localization<br/>2D · 30 Hz<br/>vx, vy, ω_z"]
+    MG -. "ω_z (chỉ khi IMU đã xác minh)" .-> EKF
+    EKF -- "TF odom → base_link" --> ST["🗺️ SLAM Toolbox<br/>mapping · 0,05 m/ô"]
+    L["📡 /scan Camsense X2<br/>0,12 – 8 m"] --> ST
+    ST -- "lưu map" --> MAP[("💾 phong.yaml / .pgm")]
+    MAP --> AM["📍 AMCL<br/>TF map → odom"]
+    L --> AM
+    AM --> N2["🧭 Nav2<br/>global + local costmap<br/>inflation 0,30 m"]
+    G["🎯 Đích từ GUI / RViz"] --> N2
+    N2 -- "/cmd_vel" --> B["🔌 usb_bridge<br/>kẹp vx −0,40…0,50 m/s · ω ±3 rad/s"]
+    B -- "lệnh tốc độ bánh" --> F["⚙️ ESP32-S3"]
+
+    classDef input fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef proc fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+    classDef store fill:#E0F2F1,stroke:#00897B,stroke-width:2px,color:#004D40
+    classDef comm fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#E65100
+    classDef out fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    class E,I,L,G input
+    class WO,MG,EKF,ST,AM,N2 proc
+    class MAP store
+    class B comm
+    class F out
+```
+
+### 3. Máy trạng thái an toàn trong firmware
+
+```mermaid
+stateDiagram-v2
+    [*] --> DISARMED: khởi động (BOOT)
+    DISARMED --> ARMED: ARM tay / ARM ROS<br/>có phiên USB hợp lệ
+    ARMED --> RUNNING: lệnh tốc độ mới
+    RUNNING --> ARMED: lệnh dừng
+    ARMED --> DISARMED: DISARM (MANUAL)
+    RUNNING --> DISARMED: mất lệnh > 200 ms (WATCHDOG)
+    DISARMED --> ESTOP: DỪNG KHẨN
+    ARMED --> ESTOP: DỪNG KHẨN
+    RUNNING --> ESTOP: DỪNG KHẨN
+    RUNNING --> FAULT: MOTOR_I2C · kẹt bánh<br/>CONTROL_TIMING
+    ESTOP --> DISARMED: xác nhận xoá lỗi (CLEARED)
+    FAULT --> DISARMED: xác nhận xoá lỗi (CLEARED)
+```
+
+> Lệnh tới driver là **xung có thời hạn 40 ms**: nếu ESP32-S3 không gửi lệnh mới, driver tự ngừng cấp điện cho động cơ. Robot **không tự ARM lại** sau ESTOP hoặc FAULT.
+
+---
+
+## 🔩 Phần cứng & thông số đã đo
+
+| Thành phần | SL | Ghi chú |
+|---|:-:|---|
+| Mini PC | 1 | Ubuntu, ROS 2 Humble, GUI, RViz2 |
+| ESP32-S3 + đế mở rộng | 1 + 1 | Điều khiển cấp thấp; board **dùng chung với dự án IoT** đo rung động cơ |
+| Động cơ GA25-370 có encoder | 2 | 12 V, 280 RPM danh định |
+| Driver MKE-M18 | 1 | Giao tiếp I²C, địa chỉ `0x40` |
+| MPU6050 | 1 | IMU của robot, địa chỉ `0x69` (AD0 = HIGH). Báo cáo ghi MPU6050; firmware nhận cả MPU6050 và MPU6500, log ngày 06/12 đọc ra MPU6500 |
+| LiDAR 2D Camsense X2 | 1 | Khoảng 7 Hz, tầm dùng 0,12 – 8 m |
+| Bánh chủ động Ø65 mm / bánh caster | 2 / 1 | Chassis 2 tầng, thiết kế trên SolidWorks |
+| Pin, BMS, DC-DC, dây, bảo vệ | – | Báo cáo ghi "cần xác nhận" |
+| Dừng khẩn vật lý | – | **Chưa có minh chứng** |
+
+**Thông số trong [`src/robot_bringup/config/robot.yaml`](src/robot_bringup/config/robot.yaml)** (ghi là đo thực tế ngày 03–06/12/2026):
+
+| Thông số | Giá trị | Nguồn |
+|---|---|---|
+| Đường kính bánh trái / phải | 0,065 / 0,065 m | Đo tay |
+| Vệt bánh (track) | 0,208 m | Đo tay; CAD 208,613 mm; chưa chạy UMBmark |
+| Xung encoder mỗi vòng bánh | trái 451,75 (SD 1 đếm) · phải 450,95 (SD 29 đếm) | Quay tay 10 vòng × nhiều lượt |
+| PI tốc độ | kp 0,08 · ki 0,5 | Thử trên giá 0,15–0,7 m/s |
+| Footprint [trước, sau, trái, phải] | 0,235 / 0,100 / 0,131 / 0,131 m | Bao ngoài CAD |
+| Kích thước CAD (D × R × C) | 333 × 260 × 254 mm | RobotUDRF |
+| `imu_pose`, `lidar_pose`, `gyro_bias`, `mass_kg` | `null` | **Chưa đo** |
+
+**Giới hạn chuyển động của firmware 2.0.9** ([`FIRMWARE_2_0_9.md`](diagnostics/reports/fw_2_0_9/FIRMWARE_2_0_9.md)):
+
+| | 2.0.8 | **2.0.9 (hiện tại)** |
+|---|:-:|:-:|
+| Tốc độ tối đa mỗi bánh | 0,25 m/s | **0,60 m/s** |
+| Gia tốc (slew) | 0,45 m/s² | **1,0 m/s²** |
+| Báo kẹt bánh: PWM tối thiểu | 25 % | **90 %** |
+| Báo kẹt bánh: thời gian | 0,3 s | **1,0 s** |
+
+Watchdog 200 ms, tuổi lệnh 150 ms, ESTOP và xung 40 ms giữ nguyên. Lái tay qua GUI: tiến 0,50 m/s, lùi 0,35 m/s, quay ±2,5 rad/s.
+
+---
+
+## 📁 Cấu trúc repo
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `firmware/robot_drive/` | Firmware ESP32-S3 chính: `robot_drive.ino`, `drive_safety.h` (giới hạn, watchdog, stall) |
+| `firmware/robot_io_check/` | Sketch kiểm tra I/O và bus I²C |
+| `firmware/robot_iot/` | Phần IoT đo rung (Wi-Fi AP, HTTP); bí mật nằm trong `iot_secrets.h` (đã `.gitignore`) |
+| `src/robot_bringup/` | Package ROS 2: launch (`robot`, `slam`, `navigation`…), `config/` (EKF, SLAM, RViz, `robot.yaml`), `scripts/` (`usb_bridge`, `serial_protocol.py`, `scan_filter`…), URDF và mesh STL xuất từ SolidWorks |
+| `src/lidar_viewer/` | Launch và cấu hình RViz cho Camsense X2 |
+| `gui/` | GUI PyQt6 (`qt_robot_panel.py`, `navigation_panel.py`, `map_panel.py`) và Map Editor web (`editor_server.py`, chỉ nghe `127.0.0.1:8765`) |
+| `tools/` | Thử động cơ trên giá, hiệu chuẩn encoder/IMU, chuyển firmware, teleop bàn phím |
+| `diagnostics/` | Baseline hệ thống, 30 bản lịch sử, 50 báo cáo preflight, báo cáo từng firmware và test offline |
+| `app.py`, `dieu_khien.sh`, `monitor_launcher.py` | Mở GUI ở chế độ **chỉ giám sát** (`app.py`) hoặc **điều khiển** (`dieu_khien.sh` = `app.py --control`) |
+| `FPS_.csv` | Log thô 119.634 dòng × 9 cột, không có header, dấu thời gian Unix từ 03/12/2026 |
+| `BaocaoDoanRobot_theo_cau_truc_PDF.docx` | Báo cáo đồ án |
+| `docs/HUONG_DAN_VAN_HANH.md` | Hướng dẫn vận hành chi tiết (README cũ của nhóm) |
+
+---
+
+## 📊 Dữ liệu cảm biến & tiền xử lý
+
+```mermaid
+flowchart TB
+    subgraph FW["⚙️ Trên ESP32-S3"]
+        A1["Đếm xung A/B"] --> A2["Nhân dấu encoder<br/>trái −1 · phải +1"]
+        A2 --> A3["Tốc độ = Δxung × 10⁶ / Δt(µs)"]
+        A3 --> A4{"Δt hợp lệ?<br/>tốc độ ≤ giới hạn?"}
+        A4 -- "không" --> A5["FAULT<br/>CONTROL_TIMING / ENCODER"]
+        A4 -- "có" --> A6["PI + slew 1,0 m/s²<br/>kẹp PWM ±100 %"]
+        A7["Đọc MPU6050 thô"] --> A8["Gói telemetry v2<br/>us · session · boot"]
+        A3 --> A8
+    end
+    subgraph HOST["💻 Trên Mini PC"]
+        B1["serial_protocol.parse<br/>kiểm tra version, kiểu, khoảng giá trị"] --> B2{"Mẫu cũ hơn 120 ms<br/>hoặc RTT > 80 ms?"}
+        B2 -- "có" --> B3["Bỏ mẫu · mất link → DISARM"]
+        B2 -- "không" --> B4["xung/s → m/s<br/>π·D / xung_mỗi_vòng"]
+        B4 --> B5["/wheel/odometry + joint_states"]
+        B1 --> B6["/imu/data_raw<br/>covariance gia tốc 0,25"]
+        B6 --> B7["Madgwick → /imu/data"]
+        C1["/scan Camsense X2"] --> C2["scan_filter (tuỳ chọn)<br/>Kalman từng tia khi đứng yên<br/>→ /scan/filtered"]
+        C1 --> C3["SLAM Toolbox<br/>chỉ dùng 0,12 – 8 m"]
+    end
+    A8 -- "USB-Serial" --> B1
+
+    classDef input fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef proc fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+    classDef out fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    class A1,A7,C1 input
+    class A2,A3,A6,A8,B1,B4,B5,B6,B7,C2,C3 proc
+    class A5,B3 out
+    style FW fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+    style HOST fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+```
+
+| # | Bước | Ở đâu | Chi tiết | Lý do |
+|:-:|---|---|---|---|
+| 1 | Chuẩn hoá dấu encoder | `robot_drive.ino` | `kLeftEncoderSign = −1`, `kRightEncoderSign = +1` | Hai động cơ lắp ngược chiều; tiến phải ra tốc độ dương ở cả hai bánh |
+| 2 | Tính tốc độ bánh | `robot_drive.ino` | Δxung × 10⁶ / Δt (xung/s), dùng phép trừ có dấu để chịu được tràn bộ đếm | Không phụ thuộc chu kỳ cố định |
+| 3 | Kiểm tra hợp lệ | `drive_safety.h` | Δt quá lớn → `CONTROL_TIMING`; tốc độ đo vượt ngưỡng hoặc kẹt bánh → `ENCODER_OR_STALL` | Không đưa số đo sai vào PI |
+| 4 | Giới hạn gia tốc (slew) | `drive_safety.h` | 1,0 m/s² | Tránh giật, tránh trượt bánh |
+| 5 | Đóng gói telemetry | firmware → `serial_protocol.py` | Khung v2 tối đa 768 byte, có `session`, `boot`, `us` | Phát hiện ESP32 reset và mẫu cũ |
+| 6 | Kiểm tra độ tươi | `serial_protocol.py` | Tuổi mẫu ≤ 120 ms, RTT ≤ 80 ms, đồng bộ đồng hồ mỗi 2 s | Lệnh và odometry chỉ dùng dữ liệu mới |
+| 7 | Xung → mét | `usb_bridge` | v = xung/s × π·0,065 / 451 | Ra `/wheel/odometry` và `joint_states` |
+| 8 | Lọc IMU | `imu_filter_madgwick` | `use_mag = false`, `orientation_stddev = 0,17` | Có roll/pitch/yaw tương đối từ gyro + gia tốc |
+| 9 | Hợp nhất EKF | `ekf.yaml`, `robot.launch.py` | 2D, 30 Hz; odometry: vx, vy, ω_z. IMU (ω_z) **chỉ được thêm** khi có `gyro_bias`, TF của IMU và `main_imu_verified:=true`; nếu không, EKF chạy chỉ với encoder. Thiếu `track` thì tắt hẳn odometry/EKF | Không đưa cảm biến chưa xác minh vào ước lượng |
+| 10 | Lọc LiDAR | `slam.yaml`; `scan_filter` (tuỳ chọn, không có trong launch) | SLAM chỉ dùng tia 0,12 – 8,0 m. `scan_filter` làm mượt từng tia bằng Kalman 1 chiều khi robot **đứng yên ≥ 0,5 s**, reset khi robot chạy hoặc khoảng cách nhảy > 0,10 m, xuất `/scan/filtered` | Bỏ điểm quá gần (thân robot) và quá xa; giảm nhiễu khi đứng yên mà không làm nhoè khi chạy |
+| 11 | Lập bản đồ | `slam.yaml` | 0,05 m/ô; chỉ cập nhật khi đi được **0,20 m hoặc quay 0,20 rad** | Mỗi lần khớp scan của X2 (khoảng 7 Hz, thưa) lệch 1–2°; cập nhật dày quá sẽ cộng dồn sai số |
+
+---
+
+## 🎯 Đầu vào → đầu ra của từng tầng
+
+| Tầng | Đầu vào | Đầu ra | Vì sao chọn |
+|---|---|---|---|
+| ESP32-S3 | Lệnh tốc độ 2 bánh (m/s) qua USB; xung encoder; MPU6050 | PWM tới MKE-M18; telemetry (tốc độ, xung, IMU, trạng thái, lý do lỗi) | Vòng PI cần thời gian thực, không để tải SLAM trên PC làm trễ |
+| `usb_bridge` | `/cmd_vel` (vx, ω_z); telemetry | Lệnh tốc độ bánh theo động học vi sai; `/wheel/odometry`, `/imu/data_raw`, `joint_states` | Một điểm duy nhất kẹp giới hạn và giữ phiên an toàn |
+| EKF | `/wheel/odometry`, `/imu/data` | TF `odom → base_link` | Encoder tốt khi đi thẳng, gyro tốt khi quay |
+| SLAM Toolbox | `/scan`, TF odom | `/map`, TF `map → odom`, file `phong.yaml/.pgm` | Thư viện chuẩn của ROS 2, có loop closing |
+| AMCL + Nav2 | Bản đồ đã lưu, `/scan`, TF; đích từ GUI/RViz | `/cmd_vel` | Định vị trên bản đồ cố định và lập đường tránh vật cản |
+| GUI | Telemetry, trạng thái Nav2 | ARM/DISARM, dừng khẩn, đặt đích, lưu bản đồ | Người vận hành luôn có quyền dừng |
+
+**Động học vi sai dùng trong bridge:** v_trái = vx − ω·b/2, v_phải = vx + ω·b/2 với b = 0,208 m. Ngược lại vx = (v_phải + v_trái)/2, ω = (v_phải − v_trái)/b.
+
+---
+
+## 📈 Kết quả thực nghiệm
+
+Báo cáo phân loại minh chứng thành 4 mức: **Quan sát trực tiếp** (ảnh/video) · **Nhóm xác nhận** · **Đã tích hợp** (có giao diện/dữ liệu) · **Đã nghiệm thu** (có phép thử, log, đối chiếu). README giữ đúng cách phân loại đó.
+
+| Hạng mục | Kết quả | Mức minh chứng |
+|---|---|---|
+| Thiết kế & thi công | CAD SolidWorks chassis 2 tầng, URDF + mesh STL; robot thật trong video | Quan sát trực tiếp |
+| Điều khiển tay | Robot tiến/lùi/quay được; GUI ngày 07/12 ở trạng thái DISARMED, quãng đường hiển thị 1,272 m | Nhóm xác nhận |
+| PI tốc độ trên giá | Sai số tốc độ 0,0–0,7 %, lệch giữa 2 bánh 0,0–0,6 % ở 0,15–0,7 m/s (ghi trong `robot.yaml`, 03/12) | Thử trên giá, chưa có đồ thị đáp ứng |
+| An toàn trên giá (fw 2.0.7) | Watchdog, STOP, DISARM, ESTOP, khoá ESTOP: PASS khi thử trên giá | Có log trong `diagnostics/` |
+| Encoder / IMU / LiDAR | Hiển thị trên GUI và RViz2; GUI 06/12: gia tốc Z = 1,01 g, yaw 150,55° | Đã tích hợp |
+| Madgwick / EKF | Có đầu ra trên GUI; EKF x/y = −0,16/−0,02 m tại thời điểm chụp | Đã tích hợp, **chưa đánh giá sai số** |
+| SLAM | Bản đồ phòng `phong.yaml` ngày 07/12, 0,050 m/ô, thấy rõ đường biên và vật cản | Có bản đồ bước đầu |
+| Độ trôi SLAM | map → odom lệch **1–2° mỗi lần cập nhật** khi chạy (khoảng 100° trong 100 s) trước khi chỉnh `slam.yaml` | Đo ngày 07/12 |
+| AMCL / Nav2 | Có lớp hạt AMCL, Nav2 Goal, costmap; nhưng Navigation/Localization vẫn "unknown", costmap còn cảnh báo | **Chưa nghiệm thu** |
+| PID, hiệu chuẩn bánh, điều hướng N01–N03 | Báo cáo đã soạn sẵn phương pháp đo và bảng ghi | **Chưa đo** |
+
+---
+
+## ⚙️ Cài đặt & chạy nhanh
+
+> Hướng dẫn đầy đủ (Camsense X2, RViz, GUI, SLAM, thử bánh trên giá, URDF): **[docs/HUONG_DAN_VAN_HANH.md](docs/HUONG_DAN_VAN_HANH.md)**.
+
+**Yêu cầu:** Ubuntu 22.04 + ROS 2 Humble; Python 3 + PyQt6; Arduino IDE / arduino-cli với core ESP32 2.0.17 (FQBN `esp32:esp32:esp32s3`); driver ROS 2 cho Camsense X2 (`hclidar_driver_ros2`, **không có sẵn trong repo**).
 
 ```bash
-cd ~/DoAn_Robot
+# 1. Cài phụ thuộc và build
+sudo apt install ros-humble-nav2-bringup ros-humble-navigation2 ros-humble-slam-toolbox \
+                 ros-humble-robot-localization ros-humble-imu-filter-madgwick \
+                 python3-pil python3-numpy python3-scipy
 source /opt/ros/humble/setup.bash
-git clone https://github.com/camsense/hclidar_driver_ros2.git src/hclidar_driver_ros2
-colcon build --packages-select hclidar_driver_ros2 lidar_viewer
+colcon build --packages-up-to robot_bringup lidar_viewer
 source install/setup.bash
-```
 
-Tìm cổng trên mini PC sau khi cắm LiDAR:
-
-```bash
-ls -l /dev/serial/by-id/ /dev/ttyUSB* /dev/ttyACM* 2>/dev/null
-```
-
-Chạy từ terminal trong phiên Ubuntu có giao diện đồ họa. Thay `/dev/ttyUSB0`
-bằng cổng thực tế. Nếu có đường dẫn trong `/dev/serial/by-id/`, ưu tiên dùng
-đường dẫn đó để giữ đúng thiết bị khi số cổng USB thay đổi.
-
-```bash
-ros2 launch lidar_viewer camsense_x2.launch.py port:=/dev/ttyUSB0
-```
-
-Driver phát `/scan` với frame `laser_frame`. Để kiểm tra dữ liệu, mở terminal
-thứ hai, chạy `source /opt/ros/humble/setup.bash`, rồi chạy:
-
-```bash
-ros2 topic echo /scan --once --field header --qos-reliability best_effort
-```
-
-Nếu driver báo thiếu quyền mở cổng và cổng thuộc nhóm `dialout`, chạy
-`sudo usermod -aG dialout "$USER"` rồi đăng xuất và đăng nhập lại.
-
-## Dùng RViz riêng với driver đã chạy
-
-## Build trên Ubuntu với ROS 2 Humble
-
-```bash
-cd ~/DoAn_Robot
-source /opt/ros/humble/setup.bash
-colcon build --packages-select lidar_viewer
-source install/setup.bash
-```
-
-## Xác định topic và frame
-
-Sau khi chạy driver, dùng các lệnh sau trong terminal trên mini PC. Thay `/scan` bằng topic có kiểu `sensor_msgs/msg/LaserScan` nếu driver dùng tên khác.
-
-```bash
-ros2 topic list -t
-ros2 topic echo /scan --once --field header --qos-reliability best_effort
-```
-
-## Mở RViz
-
-```bash
-ros2 launch lidar_viewer view_lidar.launch.py scan_topic:=/scan fixed_frame:=laser
-```
-
-Đặt `fixed_frame` bằng giá trị `frame_id` từ bản tin ở trên. Với cấu hình mặc định, RViz mở góc nhìn từ trên xuống và nhận dữ liệu với QoS Best Effort.
-
-## GUI điều khiển ESP32-S3 qua USB
-
-1. Trong Arduino IDE, chọn board ESP32-S3 và cổng USB của ESP32, rồi nạp
-   `firmware/robot_drive/robot_drive.ino`. Chọn chế độ USB/Serial giống lần
-   nạp trước. Đóng Serial Monitor trước khi kết nối GUI.
-2. Trên Ubuntu, cài `python3-tk` và `python3-serial` nếu chưa có, rồi chạy:
-
-   ```bash
-   cd ~/DoAn_Robot
-   python3 gui/robot_control.py
-   ```
-
-3. Chọn cổng ESP32 và bấm **Kết nối**. Chờ GUI hiện dữ liệu rồi nhấn giữ
-   nút hướng để di chuyển. Nhả nút hoặc bấm **Dừng** để dừng.
-
-Kê bánh lên khi thử lần đầu. MA được giả định là bánh trái, MB là bánh phải.
-Kiểm tra chiều thực tế và chỉnh dấu `kLeftForwardSign` / `kRightForwardSign`
-trong firmware nếu cần. Xoay từng bánh để kiểm tra số đếm tương ứng và nghiêng
-board để kiểm tra gia tốc ba trục. GUI dùng cổng USB riêng của ESP32.
-
-## GUI, Madgwick, EKF và LiDAR
-
-Firmware Robot 2.0.3 dùng protocol v2 qua USB Serial. Giữ nguồn công suất
-động cơ ngắt cho phiên giám sát và đóng Serial Monitor, GUI USB cũ hoặc
-launch khác đang dùng thiết bị. Checkpoint B hiện NO-GO.
-
-Chuẩn bị overlay giám sát một lần (hoặc sau khi thay đổi source), rồi mở
-dashboard, ESP32, LiDAR, TF, EKF và một cửa sổ RViz 2D (nhìn từ trên xuống):
-
-```bash
-cd ~/DoAn_Robot
-python3 app.py --build-monitor
+# 2. GUI: mặc định chỉ giám sát; dieu_khien.sh mới cho phép ARM động cơ
 python3 app.py
+./dieu_khien.sh            # = python3 app.py --control
+
+# 3. Lập bản đồ, lưu bản đồ, rồi điều hướng
+ros2 launch robot_bringup slam.launch.py
+ros2 run nav2_map_server map_saver_cli -f ~/maps/phong
+ros2 launch robot_bringup navigation.launch.py map:=$HOME/maps/phong.yaml
 ```
 
-Overlay ở `~/.cache/doan_robot/monitor` dùng ROS 2 Humble, các package LiDAR
-đã cài từ workspace và Python PyQt6 theo mục bên dưới. Lệnh mở app dùng
-`ROBOT_ESP_PORT` và `ROBOT_LIDAR_PORT` với đúng hai serial ID đã đăng ký
-trong `/dev/serial/by-id/`. Dashboard vẫn mở khi cảm biến chưa có dữ liệu.
-EKF chỉ dùng encoder, và chế độ giám sát khóa ARM và điều khiển chuyển động
-(SLAM, AMCL và Nav2 chạy thử vẫn dùng được, xem bên dưới). Đóng dashboard hoặc
-nhấn Ctrl+C để dừng phiên.
-
-### Giao diện điều khiển
-
-Mở dashboard có điều khiển động cơ (cùng overlay, cổng và kiểm tra như trên):
-
-```bash
-cd ~/DoAn_Robot
-./dieu_khien.sh          # tương đương: python3 app.py --control
-```
-
-Chỉ lái được khi ESP32 chạy firmware có trong `MOTION_APPROVED_FIRMWARE`
-(hiện là `doan-drive-2.0.9`) và sau khi bấm **ARM tay**. Kê bánh khi thử lần đầu,
-chọn chỗ rộng và luôn sẵn sàng ngắt nguồn động cơ. Đóng dashboard là dừng cả
-phiên (bridge, LiDAR, EKF). Sau khi sửa source, chạy lại `python3 app.py --build-monitor`.
-
-Chế độ giám sát không mở RViz 3D (`rviz_view:=none`). Dashboard tự quản lý **một**
-cửa sổ RViz 2D (`config/slam_nav_2d.rviz`): robot, LiDAR, bản đồ, hạt AMCL,
-costmap, đường đi, công cụ **2D Pose Estimate** và **Nav2 Goal**. Khi chỉ giám sát,
-fixed frame là `odom`; khi **SLAM** hoặc **AMCL** chạy, cửa sổ tự mở lại với frame
-`map` (AMCL chỉ nhận pose ở frame `map`). Nếu lỡ đóng cửa sổ, bấm **Mở lại RViz 2D**
-trong tab bản đồ. Chạy `robot.launch.py` thủ công vẫn dùng được `rviz_view:=2d/3d`.
-
-Khi hệ ROS đã chạy sẵn, mở riêng dashboard giám sát bằng:
-
-```bash
-source /opt/ros/humble/setup.bash
-source ~/DoAn_Robot/install/local_setup.bash
-source ~/.cache/doan_robot/monitor/install/local_setup.bash
-~/.venvs/doan-qt/bin/python ~/DoAn_Robot/app.py --dashboard-only --ros-args -p monitor_only:=true
-```
-
-Để hiệu chuẩn, sao chép `src/robot_bringup/config/robot.yaml` sang một tệp cấu
-hình riêng và thêm `calibration:=/đường/dẫn/tệp.yaml` khi launch.
-Đo đường kính từng bánh và khoảng cách tâm hai bánh theo mét. Quay từng bánh
-đúng một vòng và lấy trị tuyệt đối của chênh lệch số đếm. Chọn dấu sao cho
-bánh tiến làm tăng số đếm đã đổi dấu. Nhập tư thế IMU/LiDAR so với
-`base_link` theo thứ tự x, y, z, roll, pitch, yaw (mét và radian).
-Khi chưa nhập tư thế IMU, EKF chạy với encoder. Khi chưa nhập tư thế LiDAR,
-RViz dùng `laser_frame`. Launch chính dùng /scan trực tiếp cho RViz và SLAM theo báo cáo.
-
-Các topic kiểm tra: `/robot/telemetry`, `/imu/data_raw`, `/imu/data`,
-`/wheel/odometry`, `/odometry/filtered`, `/scan` và `/map`.
-Hiệu chỉnh covariance EKF sau khi đo dữ liệu thực tế.
-
-### GUI PyQt6
-
-Cài PyQt6 bằng Python hệ thống trong một môi trường riêng có thể dùng ROS 2:
-
-```bash
-sudo apt install python3-venv
-/usr/bin/python3 -m venv --system-site-packages ~/.venvs/doan-qt
-~/.venvs/doan-qt/bin/python -m pip install PyQt6
-```
-
-Launcher giám sát tự dùng môi trường Python này. GUI USB cũ dùng giao
-thức legacy và nằm ngoài quy trình giám sát 2.0.3.
-
-Động cơ JGA25-370 có tốc độ danh định 280 RPM. Đo số đếm trên một vòng bánh
-bằng nút **Hiệu chuẩn encoder** trong GUI rồi nhập vào tệp hiệu chuẩn. Có thể
-đo RPM trước khi khai báo đường kính bánh và khoảng cách hai bánh cho EKF.
-
-### Đế vi sai và bản đồ SLAM
-
-Cài thêm `ros-humble-slam-toolbox` và `ros-humble-nav2-map-server` trên Ubuntu.
-Nạp lại firmware sau khi build vì bản này có giao thức điều khiển tốc độ hai
-bánh mới. Đường kính hai bánh mặc định 0,065 m. Đo track và encoder của từng
-bánh theo hướng dẫn hiệu chuẩn. Đo trung bình gyro khi robot đứng yên (độ/s)
-để điền `gyro_bias` và cấu hình tư thế lắp IMU/LiDAR theo thực tế.
-
-Mặc định `speed_ki: 0.0` giữ chế độ GUI thử PWM thấp. Chỉ đặt PI khác 0 sau
-khi kê bánh, xác nhận đúng chiều encoder/motor và chỉnh gain trên robot.
-Đơn vị gain được ghi trong cấu hình. Chế độ PI nhận `/cmd_vel` với
-`linear.x` và `angular.z`; lệnh dọc/ngang khác không được dùng để điều khiển.
-Các giới hạn đầu là 0,20 m/s tiến, 0,10 m/s lùi, 0,70 rad/s quay và 0,25
-m/s mỗi bánh. Kiểm tra timeout, dừng và chiều quay trước khi chạy trên sàn.
-
-Khi RViz thấy scan và GUI có odometry EKF, bấm **Bắt đầu SLAM**, lái robot
-vòng quanh khu vực rồi bấm **Lưu bản đồ** khi bản đồ đã hiện. Chọn tên mới;
-GUI lưu cặp PGM/YAML. Giữ bản gốc để chỉnh sửa trên bản sao.
-
-### Map Editor, AMCL và Navigation
-
-Launch chính mở `app.py`. Cài thêm trên Ubuntu (PyQt6 dùng môi trường ở trên):
-
-```bash
-sudo apt install ros-humble-nav2-bringup ros-humble-navigation2 python3-pil python3-numpy python3-scipy
-colcon build --packages-up-to robot_bringup
-source install/setup.bash
-```
-
-- Lưu bản đồ SLAM vào `~/maps`. Mở **Map Editor** trong GUI, chỉnh bản sao và
-  xem trước costmap. **Lưu và chọn bản đồ** gửi lựa chọn về GUI, còn **Chỉ lưu
-  bản sao** không đổi lựa chọn. Vùng cấm được xuất thành ô occupied; muốn bỏ
-  vùng cấm, mở project đã lưu trong editor rồi lưu phiên bản mới.
-- Trong tệp truyền qua `calibration:=...`, điền `footprint_m` theo thứ tự
-  `[trước, sau, trái, phải]` tính bằng mét từ `base_link`. Cả bốn giá trị là
-  khoảng cách dương, bao cả bánh và caster. Kiểm tra inflation trong RViz.
-- Dừng SLAM, chọn bản đồ rồi bấm **Bật AMCL**. Dùng **2D Pose Estimate** trong
-  cửa sổ RViz Navigation để đặt pose. Bật **Nav2** từ `app.py` khi định vị ổn
-  định và PI đã hiệu chuẩn. Gửi đích bằng nút **Nav2 Goal** của RViz.
-- **Dừng Navigation** hoặc nút **Dừng** trong GUI ngắt quyền gửi lệnh Nav2 và
-  dừng robot. Khi chỉ thử bằng tay, không cần bật Nav2.
-
-#### SLAM, AMCL và Nav2 chạy thử trong chế độ giám sát
-
-`python3 app.py` chạy chế độ giám sát: động cơ luôn bị khóa (Checkpoint B NO-GO).
-Trong chế độ này vẫn dùng được:
-
-- **Bắt đầu SLAM**: đẩy xe bằng tay (nguồn động cơ ngắt) để encoder tạo odometry,
-  xem bản đồ lớn dần trong RViz rồi **Lưu bản đồ** vào `~/maps`. Nếu ô Encoder
-  không đếm khi đẩy xe, SLAM sẽ thiếu odom.
-- **Bật AMCL**: chọn bản đồ, đặt **2D Pose Estimate** trong cùng cửa sổ RViz 2D
-  (đã ở frame `map`); đám hạt AMCL màu đỏ co lại quanh xe khi định vị đúng.
-- **Bật Nav2 (chạy thử, không lái)**: đặt **Nav2 Goal** để xem đường `/plan` và
-  costmap. GUI không bao giờ cấp lease `/robot/navigation_enabled`, và bridge từ
-  chối `/cmd_vel` vì firmware chưa được duyệt chuyển động, nên bánh không quay.
-  Nav2 sẽ báo không tiến triển rồi hủy goal sau khoảng 10 s; đó là hành vi đúng.
-
-Chạy bằng dòng lệnh, song song với `app.py` đang chạy (không mở thêm cổng
-ESP32/LiDAR). Mỗi lệnh dùng một terminal mới và phải source **overlay giám sát**;
-overlay mặc định `install/` đã cũ và không có các launch này:
-
-```bash
-source /opt/ros/humble/setup.bash
-source ~/DoAn_Robot/install/local_setup.bash
-source ~/.cache/doan_robot/monitor/install/local_setup.bash
-
-ros2 launch robot_bringup slam.launch.py            # terminal 1: lập bản đồ, đẩy xe bằng tay
-mkdir -p ~/maps
-ros2 run nav2_map_server map_saver_cli -f ~/maps/phong   # terminal 2: khi SLAM đang chạy và đã có /map
-ros2 launch robot_bringup navigation.launch.py map:=$HOME/maps/phong.yaml   # sau khi dừng SLAM
-```
-
-`map_saver_cli` báo `Failed to spin map subscription` nghĩa là chưa có `/map`
-(SLAM chưa chạy hoặc chưa nhận scan + odom).
-
-Dashboard `app.py` có bốn tab. Dùng **Thông số xe** để lưu bản hiệu chuẩn
-riêng rồi chạy lại launch với `calibration:=...`. Dùng RViz để đặt pose/gửi
-đích. Tab **Bản đồ & Điều hướng** theo dõi map, robot và tuyến đường.
-
-Trong Map Editor, chọn công cụ **Kéo bản đồ** để kéo khung nhìn; dùng nút phóng
-to/thu nhỏ hoặc vừa khung. Đa giác được vẽ bằng cách đánh dấu các đỉnh rồi
-bấm **Khép đa giác**. Ctrl+Z/Ctrl+Y để hoàn tác/làm lại và Ctrl+S để lưu và
-chọn bản đồ. Bấm **Khác biệt** để xem các ô thay đổi.
-
-### MPU6050 và so sánh EKF khi làm SLAM
-
-Mặc định `ekf_profile:=gyro` dùng vận tốc bánh và gyro Z đã bù bias sau khi
-đã điền `gyro_bias` và `imu_pose`. Madgwick vẫn phát góc tương đối cho GUI.
-Thiếu hai thông số trên thì EKF chỉ dùng bánh. `ekf_profile:=wheel` dùng
-encoder-only; `ekf_profile:=baseline` dùng cấu hình hợp nhất trước thay đổi.
-
-Khi robot đứng yên, IMU đã ổn định nhiệt và chương trình đang chạy, mở terminal
-thứ hai có source ROS/workspace và chạy:
-
-```bash
-ros2 run robot_bringup measure_gyro
-```
-
-Sao chép hai trường kết quả vào tệp hiệu chuẩn riêng. `gyro_bias` theo độ/s;
-`gyro_variance` theo (rad/s)². Xác nhận quay ngược kim đồng hồ cho tốc độ
-quay dương theo trục Z của thân robot sau biến đổi TF. Không dùng bản đo
-khi bánh hoặc thân xe bị tác động trong lúc lấy mẫu.
-
-Ghi một lượt đứng yên, đi thẳng, quay đủ một vòng và quay trở về điểm xuất phát:
-
-```bash
-ros2 bag record /scan /wheel/odometry /imu/data_raw /imu/data /tf_static
-```
-
-So sánh ba cấu hình EKF trên cùng bag, từng lượt riêng. Trong lượt phát lại,
-tắt launch phần cứng; khởi động EKF và SLAM riêng với use_sim_time=true, phát bag
-với `--clock`. EKF cần tham số `imu0:=/imu/data_raw` cho cấu hình mới,
-`imu0:=/imu/data` cho bản baseline; không đặt imu0 khi thử wheel-only.
-Phát lại /tf_static với QoS transient-local nếu trình phát không chọn đúng.
-So sánh độ trôi khi đứng yên, góc quay và mức lệch vệt tường sau khép vòng
-trước khi quyết định dùng gyro cho bản đồ thực tế.
-
-### Thử bánh trên giá kê và bộ đếm quãng đường
-
-Nạp bản firmware mới có giao thức BENCH_1. Đóng launch và Serial Monitor.
-Kê chắc robot, để bánh quay tự do và kiểm tra điện áp nguồn phù hợp với
-động cơ. Chạy từ terminal Ubuntu có quyền mở cổng ESP32:
-
-```bash
-source /opt/ros/humble/setup.bash
-source ~/DoAn_Robot/install/setup.bash
-ros2 run robot_bringup bench_wheels   --port /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7072537-if00   --csv "$HOME/wheel_bench.csv"
-```
-
-Công cụ yêu cầu gõ GO trước mỗi lượt. Các mức 64, 100 và 160 chạy 3 giây
-mỗi hướng kiểm tra; ở mức 255, mỗi hướng chạy 10 giây. Để chỉ chạy đúng
-PWM tối đa 4 hướng × 10 giây và không hỏi GO:
-
-```bash
-ros2 run robot_bringup bench_wheels   --port /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7072537-if00   --csv "$HOME/wheel_bench_255.csv"   --calibration "$HOME/robot_calibration.yaml"   --pwm 255 --duration 10 --yes
-```
-
-Sau khi có dữ liệu, hiệu chỉnh PI tốc độ hai bánh:
-
-```bash
-ros2 run robot_bringup tune_speed   --port /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7072537-if00   --csv "$HOME/wheel_speed_tune.csv"   --calibration "$HOME/robot_calibration.yaml"   --speed 0.15 --duration 6 --kp 0.08 --ki 0.5   --directions tien,lui,trai,phai --yes
-```
-
-Công cụ in sai số RPM và độ lệch hai bánh; mục tiêu là sai số dưới 2–3%.
-Với bộ bánh hiện tại, PI đã đạt 0.0–0.2% ở 0.15–0.6 m/s và dưới 0.7% ở
-0.7 m/s. Trên 0.7 m/s, PWM có thể bão hòa khi pin yếu nên sai số tăng; sạc
-pin đầy trước khi thử mức cao. Dùng Ctrl+C để dừng. Sau mỗi lượt, kiểm tra
-dấu, RPM và quãng đường quy đổi. Không dùng chung cổng với USB bridge.
-
-Tệp `robot.yaml` dùng khoảng cách hai tâm bánh từ RobotUDRF
-(`track: 0.208613076` m) và đường kính lăn 65 mm cho quy đổi encoder.
-Nếu đo được khoảng cách thực tế khác, cập nhật `wheels.track` trong tệp
-hiệu chuẩn. Bộ đếm lượt chạy trong GUI tính tổng
-độ lớn dịch chuyển tâm xe và từng bánh từ encoder. Phép thử trên giá chỉ cho
-quãng đường quy đổi từ bánh. Kiểm chứng bằng chạy thẳng 2 m trên sàn sau khi
-chỉnh PI.
-
-Nếu chạy trên sàn mà xe vẫn lệch dù hai bánh đã đều tốc độ, nguyên nhân còn
-lại là đường kính hiệu dụng hoặc ma sát hai bên khác nhau. Hiệu chỉnh bằng
-cách tăng nhẹ đường kính hiệu dụng của bánh phía xe lệch về, hoặc giảm nhẹ
-bánh còn lại, rồi chạy lại 2 m. Chỉ chỉnh vài phần trăm mỗi lần.
-
-### Tiến tay PWM tối đa
-
-Khi giữ phím lên, bridge gửi lệnh UART `F` và firmware cấp PWM 255/255 theo
-chiều tiến. Nạp firmware mới hỗ trợ `F` trước khi dùng. Nhả phím để dừng.
-Các hướng lái còn lại và Nav2 tiếp tục dùng PI khi đã bật. Kê chắc xe để thử trước khi đặt bánh xuống sàn. Ở cùng PWM tối đa, tốc độ hai bánh có thể khác nhau.
-
-### SolidWorks URDF trong RViz
-
-Để chuyển bản lắp `RobotUDRF.STEP`, chạy từ thư mục dự án trong Ubuntu:
-
-```bash
-/usr/bin/python3 -m venv --system-site-packages ~/.venvs/doan-cad
-~/.venvs/doan-cad/bin/python -m pip install cadquery-ocp
-~/.venvs/doan-cad/bin/python tools/convert_robot_step.py \
-  /mnt/c/Users/Admin/Downloads/RobotUDRF.STEP
-source /opt/ros/humble/setup.bash
-colcon build --packages-up-to robot_bringup
-source install/setup.bash
-```
-
-Launch chính tự nạp URDF đã tạo. Khi `wheels.track` bằng 0, launch tự lấy
-khoảng cách ngang giữa hai tâm bánh trong mô hình đóng gói. Giá trị dương
-trong tệp hiệu chuẩn có ưu tiên cao hơn. Nếu đã đo tâm quét LiDAR hoặc
-tâm chip IMU trong hệ CAD, truyền lần lượt `--laser-center-mm X Y Z` hoặc
-`--imu-center-mm X Y Z` khi chuyển đổi. Nếu bỏ qua, bộ chuyển đổi lấy tâm
-hộp bao của đế LiDAR và module IMU làm mốc ban đầu. Trục +X hướng về phía
-LiDAR, +Y sang trái xe, +Z hướng lên. Launch chính phát góc quay hai bánh chủ
-động từ encoder và ước lượng góc xoay càng, góc lăn của bánh tự do.
-
-`robot.yaml` lưu kích thước bao, tâm bánh và mốc cảm biến trong
-`geometry_cad`. Đường kính CAD 68 mm dùng để tham chiếu hình học.
-Footprint Nav2 lấy từ kích thước bao CAD và làm tròn ra ngoài từ
-`base_link`. Điền `mass_kg` theo số cân thực tế khi có.
-
-Để dùng một bản URDF xuất sẵn từ SolidWorks:
-
-Xuất cụm SolidWorks thành URDF cùng thư mục mesh; giải nén và giữ nguyên cấu
-trúc bản xuất. Chuẩn hóa URDF trước khi chạy: gốc `base_link` trên mặt sàn
-ngay dưới trung điểm hai bánh chủ động; X tiến, Y trái, Z lên. Tâm khớp từng
-bánh nằm ở tâm trục. Cho hai khớp chủ động loại `continuous` và trục +Y
-theo hệ thân xe. Giữ bánh tự do ở tư thế CAD. Giữ hai chuỗi khớp cố định từ
-`base_link` tới `laser_frame` và `imu_link` theo tâm đo và hướng thực tế.
-Khai báo mọi kích thước theo mét, hoặc khai báo scale mesh nếu tệp mesh dùng mm.
-
-Thêm vào lệnh launch:
-
-```bash
-model_urdf:=/đường/dẫn/robot.urdf rviz_view:=3d
-```
-
-Dùng `rviz_view:=2d` để xem từ trên xuống. Nếu khớp bánh mang tên khác,
-thêm `left_wheel_joint:=...` và `right_wheel_joint:=...`. Với URDF, TF cảm biến
-lấy từ mô hình; /scan và /imu vẫn lấy từ thiết bị thật. Đo `track` theo tâm hai
-bánh và `footprint_m` bao quanh xe rồi cập nhật tệp hiệu chuẩn riêng trước
-khi bật odometry/Navigation. Kiểm tra một vật cản phía trước và một vật cản
-bên trái để đối chiếu vị trí scan trong RViz.
-
-Trong RViz 3D, chọn **Move Camera** ở thanh công cụ và **Orbit** ở bảng
-**Views**. Kéo chuột trái để xoay góc nhìn quanh robot, kéo chuột giữa
-để dịch góc nhìn và cuộn để zoom. Dùng **Focus Camera** rồi bấm vào vị trí
-muốn lấy làm tâm, hoặc **Select** để kiểm tra đối tượng và **Measure**
-để đo khoảng cách. **Displays** cho phép bật/tắt RobotModel, TF, LiDAR
-và lưới. Các thao tác camera chỉ thay đổi góc nhìn.
-
-### Xem mô hình riêng trong RViz
-
-Dừng launch robot thật trước khi mở bản xem trước để tránh trùng TF.
-Sau khi chuyển STEP và build, chạy `ros2 launch robot_bringup robot_preview.launch.py`.
-Thêm `rviz_view:=2d` để xem từ trên xuống hoặc `model:=schematic` để xem bản
-minh họa. Launch xem trước chỉ khởi động RViz và robot_state_publisher.
+**Checklist trước khi cho robot chạy trên sàn:**
+
+- [ ] Firmware trên board đúng `doan-drive-2.0.9` (chỉ bản này được bridge cho phép lái).
+- [ ] Kê bánh lên giá, thử DỪNG KHẨN và DISARM trước.
+- [ ] Có người giám sát và có cách **ngắt nguồn động cơ bằng tay**.
+- [ ] Bắt đầu ở tốc độ thấp, khu vực không có người và vật dễ vỡ.
+- [ ] `main_imu_verified` chỉ đặt `true` khi đã xác minh module, vị trí và hướng trục IMU.
+
+---
+
+## ✅ Ưu điểm
+
+- **Tách 2 tầng rõ ràng:** tải SLAM/Nav2 trên Mini PC không làm trễ vòng PI và watchdog trên ESP32-S3.
+- **Giao thức USB có phiên bản v2:** challenge khi bắt tay, `session`/`boot` để phát hiện ESP32 reset, loại mẫu cũ hơn 120 ms hoặc RTT trên 80 ms, giới hạn khung 768 byte.
+- **Firmware an toàn nhiều lớp:** máy trạng thái DISARMED / ARMED / RUNNING / ESTOP / FAULT, watchdog 200 ms, xung driver có hạn 40 ms, phát hiện kẹt bánh, không tự ARM lại.
+- **Danh sách firmware được phép lái:** bridge chỉ cho lái với `doan-drive-2.0.9`; bản khác chỉ được giám sát.
+- **GUI mặc định chỉ giám sát:** phải chạy `--control` mới ARM được động cơ.
+- **Map Editor an toàn:** chỉ nghe `127.0.0.1:8765` và kiểm tra `Host`/`Origin`.
+- **Thông số đo thật** (bánh, vệt, xung encoder, footprint) và **URDF từ CAD**, khớp giữa RViz2 và robot thật.
+- **Bí mật IoT không lên repo:** chỉ có `iot_secrets.example.h` với giá trị `CHANGE_ME`.
+- **Hồ sơ truy vết rất chi tiết:** baseline, 30 bản lịch sử, báo cáo từng firmware kèm SHA256 và regression offline.
+
+---
+
+## ⚠️ Nhược điểm
+
+| # | Nhược điểm | Ảnh hưởng |
+|:-:|---|---|
+| 1 | **Chưa có số liệu định lượng:** bảng PID, hiệu chuẩn bánh, AMCL và điều hướng trong báo cáo đều ghi "Chưa đo" | Chưa chứng minh được độ chính xác và tỷ lệ tới đích |
+| 2 | **AMCL/Nav2 chưa nghiệm thu:** Navigation/Localization "unknown", costmap còn cảnh báo | Chưa kết luận robot tự hành tới đích |
+| 3 | **SLAM trôi góc** 1–2° mỗi lần khớp scan do Camsense X2 thưa (khoảng 7 Hz) | Bản đồ dài bị cong; đã giảm tần suất cập nhật nhưng chưa đo lại |
+| 4 | **IMU chưa xác minh:** `main_imu_verified=false`; `imu_pose`, `gyro_bias`, `gyro_variance` đều `null` | EKF thực chất dựa chủ yếu vào encoder |
+| 5 | **Encoder phải nhiễu:** SD 29 đếm/10 vòng so với 1 đếm của bánh trái | Odometry lệch khi quay |
+| 6 | **Lỗi MOTOR_I2C** (06/12) chưa có log chứng minh đã hết; driver và IMU dùng chung bus I²C | Robot có thể khoá động cơ giữa chừng |
+| 7 | **Vệt bánh 0,208 m chỉ đo tay**, chưa chạy UMBmark | Sai số góc tích luỹ |
+| 8 | **ESP32-S3 dùng chung với dự án IoT** | Task Wi-Fi/HTTP của IoT có thể làm trễ vòng điều khiển |
+| 9 | `FPS_.csv` **không có header hay mô tả cột** | Người khác không dùng lại được |
+| 10 | **Repo nặng khoảng 37 MB file nhị phân** (mesh STL 15,7 MB, video 11,8 MB, báo cáo .docx) | Clone chậm; video đã có trong Release |
+| 11 | **Hồ sơ `diagnostics/` rất nhiều** (50 file preflight) | Khó tìm kết quả hiện hành |
+| 12 | **Driver Camsense X2 không có trong repo**; chưa có `LICENSE` | Không build lại được trọn bộ; chưa rõ quyền sử dụng |
+
+---
+
+## 🔐 Lỗ hổng còn sót & cách khắc phục
+
+> Dành cho người **tải repo về để dùng hoặc phát triển tiếp**. Robot là thiết bị có động cơ: ưu tiên an toàn người và thiết bị trước.
+
+| Mức | Lỗ hổng | Rủi ro | Cách khắc phục |
+|:-:|---|---|---|
+| 🔴 Cao | **Không có nút dừng khẩn vật lý / ngắt nguồn động cơ độc lập** (báo cáo: "chưa có minh chứng"; preflight ghi đây là điều kiện chặn khi chạy trên sàn) | Nếu USB, Mini PC hoặc firmware treo, chỉ còn dựa vào watchdog phần mềm | Lắp nút nấm E-stop cắt trực tiếp nguồn động cơ (relay/contactor); thử định kỳ |
+| 🔴 Cao | **Firmware 2.0.9 nới giới hạn:** 0,60 m/s, chỉ báo kẹt bánh khi PWM ≥ 90 % trong 1 s; tài liệu ghi stall và ESTOP "chưa xác minh" trên sàn | Bánh bị kẹt có thể bị ép gần hết công suất trong 1 s → nóng động cơ/driver, kẹp tay | Thử stall có kiểm soát trên giá; dùng 2.0.8 (0,25 m/s) khi thử nghiệm; thêm cầu chì/giới hạn dòng |
+| 🟠 TB | **Cổng USB-Serial không xác thực người gửi:** challenge chỉ chống lệnh cũ, không chặn chương trình khác trên Mini PC mở cổng và gửi lệnh ARM | Phần mềm lạ trên PC có thể điều khiển robot | Chỉ cho user của bridge truy cập `/dev/ttyACM*` (udev group); khoá cổng độc quyền; có thể thêm HMAC với khoá riêng |
+| 🟠 TB | **Teleop qua SSH** (`tools/teleop_ssh.sh`, hướng dẫn dùng cổng 2222 trên máy Windows) | Nếu SSH lộ ra Internet hoặc mật khẩu yếu, người ngoài có thể lái robot | Chỉ dùng trong LAN, đăng nhập bằng SSH key, tắt chuyển tiếp cổng khi không dùng |
+| 🟠 TB | **Firmware IoT mở Wi-Fi AP `WiFi_Controller_CAR` và gửi HTTP không mã hoá** tới máy chủ trong LAN, kèm token trong header | Người cùng mạng đọc được token; AP mật khẩu yếu cho người lạ vào mạng robot | Mật khẩu AP mạnh (≥ 12 ký tự), dùng HTTPS hoặc mạng riêng, token ≥ 16 ký tự ngẫu nhiên (code đã chặn token mặc định) |
+| 🟡 Thấp | **Ghi thông tin máy cá nhân trong repo public:** IP LAN `192.168.200.166` trong file ví dụ, đường dẫn `C:\Users\Admin\...` trong `AGENTS.md` và log | Lộ cấu trúc mạng / máy của nhóm | Thay bằng giá trị giả (`<IOT_SERVER_IP>`, `<WORKSPACE>`) |
+| 🟡 Thấp | **Chưa có giấy phép (LICENSE)** | Người khác không biết được phép dùng lại tới đâu | Thêm `LICENSE` (ví dụ MIT cho code, ghi rõ quyền với báo cáo và video) |
+
+---
+
+## 🛠️ Hướng phát triển
+
+Theo chương 5 của báo cáo, kèm các bước cụ thể:
+
+1. **An toàn trước tiên:** lắp dừng khẩn vật lý, xác minh nguồn/BMS, đo dòng–áp–nhiệt khi chạy tải; tìm và xử lý triệt để lỗi `MOTOR_I2C` (tách bus I²C cho IMU, thêm điện trở kéo lên, ghi log số lỗi).
+2. **Hiệu chuẩn:** thu 60 s IMU đứng yên để tính `gyro_bias`/`gyro_variance`, xác minh hướng trục rồi bật `main_imu_verified`; chạy **UMBmark** để hiệu chỉnh vệt bánh và tỉ lệ hai bánh; xử lý nhiễu encoder phải.
+3. **Đo định lượng:** ghi `rosbag` cho PID (bước tốc độ hai bánh), đi thẳng 1 m/2 m, quay 90°/180° (5 lượt mỗi chiều), báo cáo trung bình, độ lệch chuẩn và giá trị lớn nhất.
+4. **Bản đồ:** so kích thước trên `phong.yaml` với thước đo thật; cân nhắc LiDAR dày hơn (khoảng 10 Hz, 360°) để giảm trôi góc.
+5. **AMCL + Nav2:** kiểm tra AMCL hội tụ tại các mốc, sửa cảnh báo costmap, chạy ma trận N01–N03 (≥ 5 lượt mỗi kịch bản) và tính tỷ lệ tới đích.
+6. **Tách board IoT** khỏi ESP32-S3 điều khiển động cơ, hoặc chứng minh bằng đo jitter rằng hai phần không ảnh hưởng nhau.
+7. **Repo:** thêm header cho `FPS_.csv`, đưa driver Camsense X2 vào dạng submodule, chuyển file lớn sang Release/Git LFS, thêm `LICENSE`.
+
+---
+
+## 📚 Tài liệu
+
+- Báo cáo đồ án: [`BaocaoDoanRobot_theo_cau_truc_PDF.docx`](BaocaoDoanRobot_theo_cau_truc_PDF.docx)
+- Hướng dẫn vận hành chi tiết: [`docs/HUONG_DAN_VAN_HANH.md`](docs/HUONG_DAN_VAN_HANH.md)
+- Firmware 2.0.9: [`diagnostics/reports/fw_2_0_9/FIRMWARE_2_0_9.md`](diagnostics/reports/fw_2_0_9/FIRMWARE_2_0_9.md) · danh sách firmware: [`FIRMWARE_REGISTRY.md`](diagnostics/firmware_registry/FIRMWARE_REGISTRY.md)
+- Kiểm tra hệ thống hiện hành: [`SYSTEM_CONSISTENCY_CHECK.md`](diagnostics/reports/preflight/SYSTEM_CONSISTENCY_CHECK.md)
+- ROS 2 Humble · SLAM Toolbox · Navigation2 · robot_localization · imu_filter_madgwick (tài liệu chính thức của từng package)
+
+> Repo chưa có file `LICENSE`. Liên hệ chủ repo [@phamthien674](https://github.com/phamthien674) trước khi dùng lại mã nguồn, báo cáo hoặc video.
